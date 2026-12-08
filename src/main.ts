@@ -227,7 +227,7 @@ function renderPreRaceDay(previousVenue?: Venue) {
     : null;
   const isWomenOnly = grade === 'general' && racer.gender === 'female' && Math.random() < 0.15;
   const venue = pickRandomVenue(previousVenue);
-  const laneSchedule = generateLaneSchedule();
+  const laneSchedule = generateLaneSchedule(racer);
   const playerLane = laneSchedule[0];
   const motors = drawMotorsForRace();
   const excludedNames = new Set<string>();

@@ -5,13 +5,39 @@ import venuesData from '../data/venues.json';
 
 const VENUES = (venuesData as { venues: Venue[] }).venues;
 
-export function generateLaneSchedule(): number[] {
-  const lanes = [1, 2, 3, 4, 5, 6];
-  for (let i = lanes.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [lanes[i], lanes[j]] = [lanes[j], lanes[i]];
+function laneWeights(racer?: Racer): number[] {
+  const weights = [1, 1, 1, 1, 1, 1];
+  if (!racer) return weights;
+  if (racer.class === 'B2') {
+    weights[0] -= 0.4;
+    weights[1] -= 0.4;
+    weights[4] += 1;
+    weights[5] += 1;
   }
-  return lanes.slice(0, 5);
+  const flyingBias = Math.min(racer.flyingCount, 3) * 0.5;
+  weights[4] += flyingBias;
+  weights[5] += flyingBias;
+  return weights.map((weight) => Math.max(weight, 0.2));
+}
+
+export function generateLaneSchedule(racer?: Racer): number[] {
+  const lanes = [1, 2, 3, 4, 5, 6];
+  const weights = laneWeights(racer);
+  const schedule: number[] = [];
+  for (let day = 0; day < 5; day++) {
+    const total = weights.reduce((sum, weight) => sum + weight, 0);
+    let draw = Math.random() * total;
+    let index = 0;
+    // Use the last lane if floating-point rounding leaves a remainder.
+    for (; index < weights.length - 1; index++) {
+      draw -= weights[index];
+      if (draw < 0) break;
+    }
+    schedule.push(lanes[index]);
+    lanes.splice(index, 1);
+    weights.splice(index, 1);
+  }
+  return schedule;
 }
 
 export function assignLanesForDay<T>(roster: T[], playerLane: number): T[] {
