@@ -15,6 +15,11 @@ export function calcRacePrize(finishOrder: number, disqualified: boolean, grade:
   return { prize, allowance, total: prize + allowance };
 }
 
+export function calcSponsorIncome(popularity: number): number {
+  // ゲームバランス用の近似値。人気度100で20,000円。
+  return Math.round(popularity * 200);
+}
+
 export function calcProgressiveTax(annualIncome: number): number {
   // 概算の累進課税（事業所得として簡略化。最大税率約55%の帯で近似）
   const brackets: [number, number][] = [

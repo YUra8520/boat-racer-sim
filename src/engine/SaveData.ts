@@ -23,7 +23,7 @@ const RACER_NUMBERS = [
   'mental', 'stress', 'rivalBond', 'disciplineRisk', 'careerStarts', 'careerPoints',
   'careerAccidents', 'careerAccidentRate', 'totalPrizeMoney', 'annualPrizeMoney',
   'flyingCount', 'suspensionDaysLeft', 'injuryDaysLeft', 'maternityLeaveTaken', 'leaveDaysLeft',
-  'menteeBond', 'menteeStarted', 'menteeGraduated'
+  'menteeBond', 'menteeStarted', 'menteeGraduated', 'popularity'
 ] as const satisfies readonly (keyof Racer)[];
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -74,6 +74,7 @@ export function loadGame(): SaveData | null {
       for (const key of ['injuryDaysLeft', 'menteeBond', 'menteeStarted', 'menteeGraduated']) {
         if (data.racer[key] === undefined) data.racer[key] = 0;
       }
+      if (data.racer.popularity === undefined) data.racer.popularity = 20;
     }
     return isSaveData(data) ? data : null;
   } catch {

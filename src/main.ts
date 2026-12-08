@@ -7,7 +7,7 @@ import { decideEnding, MANDATORY_RETIREMENT_AGE } from './engine/Ending';
 import { drawMotorsForRace, gradeLabel } from './engine/MotorLottery';
 import { pickRandomVenue, buildRaceEntries, npcRacer } from './engine/RaceSetup';
 import { generateWeather, resolveRace } from './engine/RaceCalc';
-import { calcRacePrize } from './engine/Finance';
+import { calcRacePrize, calcSponsorIncome } from './engine/Finance';
 import { applyRaceResultToCareer, raceFinishPoints, reviewClass, settleTax } from './engine/CareerProgress';
 import { LANE_COLORS } from './ui/laneColors';
 import { loadGame, saveGame, type Strategy } from './engine/SaveData';
@@ -224,7 +224,7 @@ function renderPreRaceDay(previousVenue?: Venue) {
     racers: motors.map((_, index) => index + 1 === playerLane
       ? racer
       : npcRacer(index + 1, isWomenOnly ? 'female' : undefined)),
-    meetDay: 1, meetPoints: 0, meetPrizeTotal: 0, isWomenOnly, isFinalMeet: false
+    meetDay: 1, meetPoints: 0, meetPrizeTotal: 0, sponsorIncome: 0, isWomenOnly, isFinalMeet: false
   };
   if (event) {
     renderProEvent(event, racer);
@@ -409,6 +409,7 @@ function runRace() {
       <p>着順：${player.disqualified ? (player.capsized ? '転覆・失格' : 'フライング・失格') : player.finishOrder + '着'}</p>
       <p>賞金：${prize.prize.toLocaleString()}円　完走手当：${prize.allowance.toLocaleString()}円　合計：${prize.total.toLocaleString()}円</p>
       <p>生涯獲得賞金：${racer.totalPrizeMoney.toLocaleString()}円</p>
+      <p>人気度：${racer.popularity}</p>
       ${suspensionDays > 0 ? `<p>フライング確定。謹慎${suspensionDays}日（累積${racer.flyingCount}回目）</p>` : ''}
     </div>
     <button class="primary" id="next-race">次のレースへ</button>
@@ -471,15 +472,24 @@ function renderTaxReport(annualIncome: number, tax: number, afterTax: number) {
 }
 
 function checkSuspension() {
-  if (meet.isFinalMeet && meet.meetDay >= MEET_LENGTH) {
+  const racer = state.racer!;
+  const meetCompleted = meet.meetDay >= MEET_LENGTH;
+  // 大怪我からの復帰時にもこの関数を通るため、支給済みの収入は再加算しない。
+  if (meetCompleted && meet.sponsorIncome === 0) {
+    meet.sponsorIncome = calcSponsorIncome(racer.popularity);
+    racer.totalPrizeMoney += meet.sponsorIncome;
+    racer.annualPrizeMoney += meet.sponsorIncome;
+  }
+
+  if (meet.isFinalMeet && meetCompleted) {
     finishCareer('定年による引退');
-  } else if (!meet.isFinalMeet && state.racer!.suspensionDaysLeft > 0) {
+  } else if (!meet.isFinalMeet && racer.suspensionDaysLeft > 0) {
     renderSuspension();
-  } else if (!meet.isFinalMeet && state.racer!.injuryDaysLeft > 0) {
+  } else if (!meet.isFinalMeet && racer.injuryDaysLeft > 0) {
     renderInjury();
-  } else if (state.racer!.leaveDaysLeft > 0) {
+  } else if (racer.leaveDaysLeft > 0) {
     renderMaternityLeave();
-  } else if (meet.meetDay >= MEET_LENGTH) {
+  } else if (meetCompleted) {
     renderMeetSummary();
   } else {
     meet.meetDay += 1;
@@ -494,6 +504,7 @@ function renderMeetSummary() {
       <h2>${meet.venue.name} 開催成績</h2>
       <p>節間得点：${meet.meetPoints}点</p>
       <p>節間獲得賞金：${meet.meetPrizeTotal.toLocaleString()}円</p>
+      <p>スポンサー収入：${meet.sponsorIncome.toLocaleString()}円（人気度${state.racer!.popularity}）</p>
       <p>節間最高着順：${meet.bestFinish === undefined ? '記録なし' : `${meet.bestFinish}着`}</p>
       <button class="primary" id="meet-next">次へ</button>
     </div>
@@ -567,6 +578,7 @@ function renderEnding(ending: ReturnType<typeof decideEnding>, racer: Racer) {
       <p>年齢：${racer.age}歳</p>
       ${ending.comment ? `<p>${ending.comment}</p>` : ''}
       ${ending.legacyComment ? `<p>${ending.legacyComment}</p>` : ''}
+      ${ending.popularityComment ? `<p>${ending.popularityComment}</p>` : ''}
     </div>
     <button class="primary" id="retry">もう一度、養成所から始める</button>
   `);

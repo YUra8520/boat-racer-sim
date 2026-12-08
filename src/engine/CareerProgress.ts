@@ -2,6 +2,7 @@ import { calcProgressiveTax, type calcRacePrize } from './Finance';
 import type { RaceEntry, Racer } from './types';
 
 const FINISH_POINTS = [10, 8, 6, 4, 2, 0];
+const FINISH_POPULARITY_CHANGES = [3, 2, 1, 0, -1, -2];
 const CLASSES = ['B2', 'B1', 'A2', 'A1'] as const;
 
 export function raceFinishPoints(entry: RaceEntry): number {
@@ -26,6 +27,16 @@ export function applyRaceResultToCareer(racer: Racer, entry: RaceEntry, prize: R
   racer.careerAccidentRate = racer.careerAccidents / racer.careerStarts;
   racer.totalPrizeMoney += prize.total;
   racer.annualPrizeMoney += prize.total;
+
+  let popularityChange = 0;
+  if (entry.flying) {
+    popularityChange = -3;
+  } else if (entry.capsized) {
+    popularityChange = -2;
+  } else if (entry.finishOrder !== undefined) {
+    popularityChange = FINISH_POPULARITY_CHANGES[entry.finishOrder - 1] ?? 0;
+  }
+  racer.popularity = Math.max(0, Math.min(100, racer.popularity + popularityChange));
 
   return suspensionDays;
 }

@@ -28,6 +28,7 @@ export function createRacer(name: string, age: number, gender: Gender, branch: s
     mental: 50,
     stress: 10,
     rivalBond: 50,
+    popularity: 20,
     rivalName: pickRivalName(),
     disciplineRisk: 0,
     playstyle: 'normal',

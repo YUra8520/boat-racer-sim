@@ -26,6 +26,7 @@ export function npcRacer(index: number, gender: Gender = Math.random() < 0.15 ? 
     mental: 40 + Math.random() * 40,
     stress: 10,
     rivalBond: 50,
+    popularity: 20,
     rivalName: pickRivalName(),
     disciplineRisk: 0,
     playstyle: 'normal',

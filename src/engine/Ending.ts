@@ -38,5 +38,11 @@ export function decideEnding(racer: Racer) {
   } else if (racer.menteeBond >= 30) {
     legacyComment = '指導していた後輩は、まだ道半ばだった';
   }
-  return { key, title, comment, legacyComment };
+  let popularityComment = '';
+  if (racer.popularity >= 80) {
+    popularityComment = '多くのファンに惜しまれながら、花道を飾る引退となった';
+  } else if (racer.popularity <= 20) {
+    popularityComment = '目立った人気を得ることのないまま、現役を終えた';
+  }
+  return { key, title, comment, legacyComment, popularityComment };
 }

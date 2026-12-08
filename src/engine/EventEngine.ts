@@ -109,7 +109,7 @@ export function applyChoice(racer: Racer, choice: EventChoice): ResolvedOutcome 
 }
 
 function clampStat(key: string, value: number): number {
-  if (['technique', 'turnPower', 'stPower', 'stamina', 'mental', 'stress', 'rivalBond', 'menteeBond'].includes(key)) {
+  if (['technique', 'turnPower', 'stPower', 'stamina', 'mental', 'stress', 'rivalBond', 'menteeBond', 'popularity'].includes(key)) {
     return Math.max(0, Math.min(100, value));
   }
   if (key === 'weight') {

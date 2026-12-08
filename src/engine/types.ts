@@ -14,6 +14,7 @@ export interface Racer {
   mental: number; // メンタル 0-100
   stress: number; // 0-100, 100でストレス限界イベント
   rivalBond: number; // 0-100
+  popularity: number; // 人気度 0-100
   rivalName: string;
   disciplineRisk: number; // 規律違反フラグの蓄積
   playstyle: 'normal' | 'inya';
@@ -47,6 +48,7 @@ export interface Meet {
   meetDay: number;
   meetPoints: number;
   meetPrizeTotal: number;
+  sponsorIncome: number;
   isWomenOnly: boolean;
   isFinalMeet: boolean;
   bestFinish?: number;
