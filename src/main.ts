@@ -10,6 +10,8 @@ import { generateWeather, resolveRace } from './engine/RaceCalc';
 import { calcRacePrize } from './engine/Finance';
 import { applyRaceResultToCareer, raceFinishPoints, reviewClass, settleTax } from './engine/CareerProgress';
 import { LANE_COLORS } from './ui/laneColors';
+import { loadGame, saveGame, type Strategy } from './engine/SaveData';
+import venuesData from './data/venues.json';
 
 const app = document.getElementById('app')!;
 
@@ -34,8 +36,11 @@ function statBar(label: string, value: number, cls = ''): string {
 
 function renderCharacterCreation() {
   const branches = branchList();
+  const saved = loadGame();
+  const previousVenue = saved && (venuesData.venues as Venue[]).find((venue) => venue.id === saved.previousVenueId);
   render(`
     <h1>水上の人生 - キャラクター作成</h1>
+    ${previousVenue ? '<p><button class="primary" id="load-game">続きから始める</button></p>' : ''}
     <div class="panel">
       <p>養成所に入所するレーサーのプロフィールを決めてください。</p>
       <p>氏名：<input id="name" type="text" value="風間 翔" /></p>
@@ -54,6 +59,16 @@ function renderCharacterCreation() {
       <button class="primary" id="start">養成所に入所する</button>
     </div>
   `);
+
+  if (saved && previousVenue) {
+    document.getElementById('load-game')!.addEventListener('click', () => {
+      state.racer = saved.racer;
+      state.month = saved.month;
+      state.meetNumber = saved.meetNumber;
+      strategy = saved.strategy;
+      renderOffPeriod(previousVenue);
+    });
+  }
 
   document.getElementById('start')!.addEventListener('click', () => {
     const name = (document.getElementById('name') as HTMLInputElement).value || '名無し';
@@ -271,7 +286,7 @@ function renderMeetDraw() {
   document.getElementById('retire')!.addEventListener('click', () => renderRetireConfirm(renderMeetDraw));
 }
 
-let strategy: { approach: Approach; stTarget: StTarget; tactic: FirstTurnTactic } = {
+let strategy: Strategy = {
   approach: 'wakunari', stTarget: 'hyojun', tactic: 'nige'
 };
 
@@ -476,20 +491,37 @@ function renderMeetSummary() {
       <button class="primary" id="meet-next">次へ</button>
     </div>
   `);
-  document.getElementById('meet-next')!.addEventListener('click', renderOffPeriod);
+  document.getElementById('meet-next')!.addEventListener('click', () => renderOffPeriod(meet.venue));
 }
 
-function renderOffPeriod() {
+function renderOffPeriod(previousVenue: Venue) {
   render(`
     <h1>オフ期間</h1>
     <div class="panel">
       <p>次の開催まであと${OFF_PERIOD_DAYS}日</p>
       <button class="primary" id="off-next">次の節へ</button>
       <button id="retire">引退を考える</button>
+      <div>
+        <button id="save-game">セーブする</button>
+        <div role="status"><small id="save-status"></small></div>
+      </div>
     </div>
   `);
-  document.getElementById('off-next')!.addEventListener('click', () => renderPreRaceDay(meet.venue));
-  document.getElementById('retire')!.addEventListener('click', () => renderRetireConfirm(renderOffPeriod));
+  document.getElementById('off-next')!.addEventListener('click', () => renderPreRaceDay(previousVenue));
+  document.getElementById('retire')!.addEventListener('click', () => renderRetireConfirm(() => renderOffPeriod(previousVenue)));
+
+  const status = document.getElementById('save-status')!;
+  let messageTimer: ReturnType<typeof setTimeout> | undefined;
+  document.getElementById('save-game')!.addEventListener('click', () => {
+    clearTimeout(messageTimer);
+    try {
+      saveGame(state.racer!, state.month, state.meetNumber, previousVenue, strategy);
+      status.textContent = 'セーブしました';
+      messageTimer = setTimeout(() => { status.textContent = ''; }, 2000);
+    } catch {
+      status.textContent = 'セーブできませんでした';
+    }
+  });
 }
 
 function renderRetireConfirm(returnToPreviousScreen: () => void) {
