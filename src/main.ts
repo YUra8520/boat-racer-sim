@@ -57,6 +57,7 @@ function renderCharacterCreation() {
         </select>
       </p>
       <button class="primary" id="start">養成所に入所する</button>
+      <p id="age-error" role="alert"></p>
     </div>
   `);
 
@@ -72,7 +73,11 @@ function renderCharacterCreation() {
 
   document.getElementById('start')!.addEventListener('click', () => {
     const name = (document.getElementById('name') as HTMLInputElement).value || '名無し';
-    const age = parseInt((document.getElementById('age') as HTMLInputElement).value, 10);
+    const age = (document.getElementById('age') as HTMLInputElement).valueAsNumber;
+    if (!Number.isInteger(age) || age < 15 || age > 29) {
+      document.getElementById('age-error')!.textContent = '入所年齢は15〜29歳の整数で入力してください';
+      return;
+    }
     const gender = (document.getElementById('gender') as HTMLSelectElement).value as Gender;
     const branch = (document.getElementById('branch') as HTMLSelectElement).value;
     state.racer = createRacer(name, age, gender, branch);
@@ -306,6 +311,10 @@ function renderRaceDayIntro() {
 
 function renderStrategyChoice(dayIntro = '') {
   const { venue, playerLane } = meet;
+  let chosenApproach = false;
+  let chosenSt = false;
+  let chosenTactic = false;
+
   render(`
     <h1>${meetGradeBadge()}出走表・作戦選択${womenOnlyBadge()}</h1>
     <div class="panel">
@@ -338,21 +347,31 @@ function renderStrategyChoice(dayIntro = '') {
       </div>
     </div>
     <button class="primary" id="confirm">この作戦でレースへ</button>
+    <p id="strategy-error" role="alert"></p>
   `);
 
   document.querySelectorAll('[data-approach]').forEach((b) => b.addEventListener('click', () => {
     strategy.approach = (b as HTMLElement).dataset.approach as Approach;
+    chosenApproach = true;
     highlight(b);
   }));
   document.querySelectorAll('[data-st]').forEach((b) => b.addEventListener('click', () => {
     strategy.stTarget = (b as HTMLElement).dataset.st as StTarget;
+    chosenSt = true;
     highlight(b);
   }));
   document.querySelectorAll('[data-tactic]').forEach((b) => b.addEventListener('click', () => {
     strategy.tactic = (b as HTMLElement).dataset.tactic as FirstTurnTactic;
+    chosenTactic = true;
     highlight(b);
   }));
-  document.getElementById('confirm')!.addEventListener('click', () => runRace());
+  document.getElementById('confirm')!.addEventListener('click', () => {
+    if (!chosenApproach || !chosenSt || !chosenTactic) {
+      document.getElementById('strategy-error')!.textContent = '進入意欲・スタート目標・1マーク戦法をすべて選んでください';
+      return;
+    }
+    runRace();
+  });
 }
 
 function highlight(el: Element) {
