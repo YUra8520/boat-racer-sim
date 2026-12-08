@@ -6,7 +6,7 @@ import venuesData from '../data/venues.json';
 const VENUES = (venuesData as { venues: Venue[] }).venues;
 
 export function pickRandomVenue(previousVenue?: Venue): Venue {
-  const venues = VENUES.filter((venue) => venue !== previousVenue);
+  const venues = VENUES.filter((venue) => venue.id !== previousVenue?.id);
   return venues[Math.floor(Math.random() * venues.length)];
 }
 

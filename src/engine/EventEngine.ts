@@ -2,6 +2,11 @@ import type { EventDef, EventChoice, Racer } from './types';
 import eventsData from '../data/events.json';
 
 const ALL_EVENTS = (eventsData as { events: EventDef[] }).events;
+
+export function findEventById(id: string): EventDef | undefined {
+  return ALL_EVENTS.find((event) => event.id === id);
+}
+
 const STAT_LABELS: Record<string, string> = {
   technique: '操縦技術',
   turnPower: 'ターン力',

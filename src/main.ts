@@ -1,8 +1,8 @@
 import './styles/main.css';
-import type { Racer, Gender, EventDef, Approach, StTarget, FirstTurnTactic, Venue, Meet, MeetGrade } from './engine/types';
+import type { Racer, Gender, EventDef, Approach, StTarget, FirstTurnTactic, Venue, Meet, MeetGrade, RaceResult } from './engine/types';
 import { createRacer, branchList, genderTraits } from './engine/Character';
 import { runMonth, applyCommand, type TrainingCommand } from './engine/Training';
-import { applyChoice, pickEventForTurn } from './engine/EventEngine';
+import { applyChoice, findEventById, pickEventForTurn } from './engine/EventEngine';
 import { decideEnding, MANDATORY_RETIREMENT_AGE } from './engine/Ending';
 import { drawMotorsForRace, gradeLabel } from './engine/MotorLottery';
 import { pickRandomVenue, buildRaceEntries, npcRacer } from './engine/RaceSetup';
@@ -10,8 +10,7 @@ import { generateWeather, resolveRace } from './engine/RaceCalc';
 import { calcRacePrize, calcSponsorIncome } from './engine/Finance';
 import { applyRaceResultToCareer, raceFinishPoints, reviewClass, settleTax } from './engine/CareerProgress';
 import { LANE_COLORS } from './ui/laneColors';
-import { loadGame, saveGame, type Strategy } from './engine/SaveData';
-import venuesData from './data/venues.json';
+import { clearSave, loadGame, saveGame, type Screen, type Strategy } from './engine/SaveData';
 
 const app = document.getElementById('app')!;
 
@@ -37,11 +36,8 @@ function statBar(label: string, value: number, cls = ''): string {
 
 function renderCharacterCreation() {
   const branches = branchList();
-  const saved = loadGame();
-  const previousVenue = saved && (venuesData.venues as Venue[]).find((venue) => venue.id === saved.previousVenueId);
   render(`
     <h1>水上の人生 - キャラクター作成</h1>
-    ${previousVenue ? '<p><button class="primary" id="load-game">続きから始める</button></p>' : ''}
     <div class="panel">
       <p>養成所に入所するレーサーのプロフィールを決めてください。</p>
       <p>氏名：<input id="name" type="text" value="風間 翔" /></p>
@@ -62,16 +58,6 @@ function renderCharacterCreation() {
     </div>
   `);
 
-  if (saved && previousVenue) {
-    document.getElementById('load-game')!.addEventListener('click', () => {
-      state.racer = saved.racer;
-      state.month = saved.month;
-      state.meetNumber = saved.meetNumber;
-      strategy = saved.strategy;
-      renderOffPeriod(previousVenue);
-    });
-  }
-
   document.getElementById('start')!.addEventListener('click', () => {
     const name = (document.getElementById('name') as HTMLInputElement).value || '名無し';
     const age = (document.getElementById('age') as HTMLInputElement).valueAsNumber;
@@ -90,6 +76,7 @@ function renderCharacterCreation() {
 function renderTrainingMonth() {
   const racer = state.racer!;
   const traits = genderTraits(racer.gender);
+  autosave({ kind: 'trainingMonth' });
   render(`
     <h1>養成所編 - ${state.month}か月目 / 12</h1>
     <div class="panel">
@@ -133,6 +120,7 @@ function renderTrainingMonth() {
 
 function renderEventChoice(precedingLog: string[]) {
   const event = state.pendingEvent!;
+  autosave({ kind: 'eventChoice', precedingLog, eventId: event.id });
   render(`
     <h1>養成所編 - ${state.month}か月目 / 12</h1>
     <div class="panel">
@@ -164,6 +152,7 @@ function renderEventChoice(precedingLog: string[]) {
 
 function advanceMonth(log: string[]) {
   const racer = state.racer!;
+  autosave({ kind: 'advanceMonth', log });
   render(`
     <h1>養成所編 - ${state.month}か月目 / 12</h1>
     <div class="panel"><div class="commentary-log">${log.join('\n')}</div></div>
@@ -181,6 +170,7 @@ function advanceMonth(log: string[]) {
 }
 
 function renderGraduation() {
+  autosave({ kind: 'graduation' });
   render(`
     <h1>卒業試験 合格！</h1>
     <div class="panel">
@@ -195,7 +185,11 @@ function renderGraduation() {
 const MEET_LENGTH = 5;
 const OFF_PERIOD_DAYS = 10;
 
-let meet: Meet;
+let meet: Meet | null = null;
+
+function autosave(screen: Screen) {
+  saveGame({ racer: state.racer!, month: state.month, meetNumber: state.meetNumber, strategy, meet, screen });
+}
 
 const MEET_GRADE_LABEL: Record<MeetGrade, string> = {
   general: '一般戦',
@@ -244,15 +238,16 @@ function renderPreRaceDay(previousVenue?: Venue) {
 }
 
 function womenOnlyBadge() {
-  return meet.isWomenOnly ? ' <span class="meet-badge">女子限定戦</span>' : '';
+  return meet!.isWomenOnly ? ' <span class="meet-badge">女子限定戦</span>' : '';
 }
 
 function meetGradeBadge(showGeneral = false) {
-  if (meet.grade === 'general' && !showGeneral) return '';
-  return `<span class="meet-badge">【${MEET_GRADE_LABEL[meet.grade]}】</span> `;
+  if (meet!.grade === 'general' && !showGeneral) return '';
+  return `<span class="meet-badge">【${MEET_GRADE_LABEL[meet!.grade]}】</span> `;
 }
 
 function renderProEvent(event: EventDef, racer: Racer) {
+  autosave({ kind: 'proEvent', eventId: event.id });
   render(`
     <h1>第${state.meetNumber}節 - 前検日${womenOnlyBadge()}</h1>
     <div class="panel">
@@ -280,9 +275,10 @@ function renderProEvent(event: EventDef, racer: Racer) {
 }
 
 function renderMeetDraw() {
-  const { venue, playerLane, motors } = meet;
+  const { venue, playerLane, motors } = meet!;
   const myMotor = motors[playerLane - 1];
 
+  autosave({ kind: 'meetDraw' });
   render(`
     <h1>${meetGradeBadge()}第${state.meetNumber}節 1日目 - 前検日・モーター抽選${womenOnlyBadge()}</h1>
     <div class="panel">
@@ -303,19 +299,21 @@ let strategy: Strategy = {
 };
 
 function renderRaceDayIntro() {
-  const motor = meet.motors[meet.playerLane - 1];
+  const currentMeet = meet!;
+  const motor = currentMeet.motors[currentMeet.playerLane - 1];
   renderStrategyChoice(`
-    <p>${meet.meetDay}日目${meet.meetDay === MEET_LENGTH ? '（開催最終日）' : ''}</p>
+    <p>${currentMeet.meetDay}日目${currentMeet.meetDay === MEET_LENGTH ? '（開催最終日）' : ''}</p>
     <p>モーター：<strong>${gradeLabel(motor.grade)}</strong>（2連対率 ${(motor.niConsecutiveRate * 100).toFixed(1)}%）</p>
   `);
 }
 
 function renderStrategyChoice(dayIntro = '') {
-  const { venue, playerLane } = meet;
+  const { venue, playerLane } = meet!;
   let chosenApproach = false;
   let chosenSt = false;
   let chosenTactic = false;
 
+  autosave({ kind: 'strategyChoice' });
   render(`
     <h1>${meetGradeBadge()}出走表・作戦選択${womenOnlyBadge()}</h1>
     <div class="panel">
@@ -382,18 +380,38 @@ function highlight(el: Element) {
 }
 
 function runRace() {
+  const currentMeet = meet!;
   const racer = state.racer!;
-  const { venue, playerLane, motors, racers } = meet;
+  const { venue, playerLane, motors, racers } = currentMeet;
   const weather = generateWeather(venue);
   const entries = buildRaceEntries(racer, playerLane, strategy.approach, strategy.stTarget, strategy.tactic, motors, racers);
   const result = resolveRace(venue, weather, entries);
 
+  const player = result.entries.find((e) => e.lane === playerLane)!;
+  const prize = calcRacePrize(player.finishOrder ?? 6, player.disqualified, currentMeet.grade);
+  const suspensionDays = applyRaceResultToCareer(racer, player, prize);
+  if (player.capsized === true && Math.random() < 0.20) {
+    racer.injuryDaysLeft = 90;
+  }
+  currentMeet.meetPoints += raceFinishPoints(player);
+  currentMeet.meetPrizeTotal += prize.total;
+  if (!player.disqualified && player.finishOrder !== undefined) {
+    currentMeet.bestFinish = Math.min(currentMeet.bestFinish ?? player.finishOrder, player.finishOrder);
+  }
+
+  renderRaceResult(result, prize, suspensionDays);
+}
+
+function renderRaceResult(result: RaceResult, prize: ReturnType<typeof calcRacePrize>, suspensionDays: number) {
+  const racer = state.racer!;
+  const { venue, playerLane } = meet!;
+  const player = result.entries.find((e) => e.lane === playerLane)!;
   const sheetRows = result.entries
     .slice()
     .sort((a, b) => a.lane - b.lane)
     .map((e) => {
       const c = LANE_COLORS[e.lane];
-      const isPlayer = e.racer === state.racer;
+      const isPlayer = e.lane === playerLane;
       return `<tr style="${isPlayer ? 'outline:2px solid #e8c21a;' : ''}">
         <td><span class="lane-badge" style="background:${c.bg};color:${c.fg}">${e.lane}</span></td>
         <td>${isPlayer ? '<strong>' + e.racer.name + '（あなた）</strong>' : e.racer.name}</td>
@@ -404,18 +422,7 @@ function runRace() {
       </tr>`;
     }).join('');
 
-  const player = result.entries.find((e) => e.racer === state.racer)!;
-  const prize = calcRacePrize(player.finishOrder ?? 6, player.disqualified, meet.grade);
-  const suspensionDays = applyRaceResultToCareer(racer, player, prize);
-  if (player.capsized === true && Math.random() < 0.20) {
-    racer.injuryDaysLeft = 90;
-  }
-  meet.meetPoints += raceFinishPoints(player);
-  meet.meetPrizeTotal += prize.total;
-  if (!player.disqualified && player.finishOrder !== undefined) {
-    meet.bestFinish = Math.min(meet.bestFinish ?? player.finishOrder, player.finishOrder);
-  }
-
+  autosave({ kind: 'raceResult', result, prize, suspensionDays });
   render(`
     <h1>${venue.name} - レース結果</h1>
     <div class="big-clock">ST ${player.st >= 0 ? player.st.toFixed(2) : 'F.' + Math.abs(player.st).toFixed(2)}</div>
@@ -449,6 +456,7 @@ function runRace() {
 }
 
 function renderClassReview({ oldClass, newClass, avgPoints, accidentRate, reason }: ReturnType<typeof reviewClass>) {
+  autosave({ kind: 'classReview', review: { oldClass, newClass, avgPoints, accidentRate, reason } });
   render(`
     <h1>第${state.racer!.careerStarts / 10}回 級別審査</h1>
     <div class="panel">
@@ -476,6 +484,7 @@ function checkTaxReport() {
 function renderTaxReport(annualIncome: number, tax: number, afterTax: number) {
   const racer = state.racer!;
   const mustRetire = racer.age >= MANDATORY_RETIREMENT_AGE;
+  autosave({ kind: 'taxReport', annualIncome, tax, afterTax });
   render(`
     <h1>確定申告</h1>
     <div class="panel">
@@ -489,81 +498,68 @@ function renderTaxReport(annualIncome: number, tax: number, afterTax: number) {
   `);
   document.getElementById('tax-next')!.addEventListener('click', () => {
     if (mustRetire) {
-      meet.isFinalMeet = true;
+      meet!.isFinalMeet = true;
     }
     checkSuspension();
   });
 }
 
 function checkSuspension() {
+  const currentMeet = meet!;
   const racer = state.racer!;
-  const meetCompleted = meet.meetDay >= MEET_LENGTH;
+  const meetCompleted = currentMeet.meetDay >= MEET_LENGTH;
   // 大怪我からの復帰時にもこの関数を通るため、支給済みの収入は再加算しない。
-  if (meetCompleted && meet.sponsorIncome === 0) {
-    meet.sponsorIncome = calcSponsorIncome(racer.popularity);
-    racer.totalPrizeMoney += meet.sponsorIncome;
-    racer.annualPrizeMoney += meet.sponsorIncome;
+  if (meetCompleted && currentMeet.sponsorIncome === 0) {
+    currentMeet.sponsorIncome = calcSponsorIncome(racer.popularity);
+    racer.totalPrizeMoney += currentMeet.sponsorIncome;
+    racer.annualPrizeMoney += currentMeet.sponsorIncome;
   }
 
-  if (meet.isFinalMeet && meetCompleted) {
+  if (currentMeet.isFinalMeet && meetCompleted) {
     finishCareer('定年による引退');
-  } else if (!meet.isFinalMeet && racer.suspensionDaysLeft > 0) {
+  } else if (!currentMeet.isFinalMeet && racer.suspensionDaysLeft > 0) {
     renderSuspension();
-  } else if (!meet.isFinalMeet && racer.injuryDaysLeft > 0) {
+  } else if (!currentMeet.isFinalMeet && racer.injuryDaysLeft > 0) {
     renderInjury();
   } else if (racer.leaveDaysLeft > 0) {
     renderMaternityLeave();
   } else if (meetCompleted) {
     renderMeetSummary();
   } else {
-    meet.meetDay += 1;
+    currentMeet.meetDay += 1;
     renderRaceDayIntro();
   }
 }
 
 function renderMeetSummary() {
+  const currentMeet = meet!;
+  autosave({ kind: 'meetSummary' });
   render(`
     <h1>${meetGradeBadge(true)}節間成績</h1>
     <div class="panel">
-      <h2>${meet.venue.name} 開催成績</h2>
-      <p>節間得点：${meet.meetPoints}点</p>
-      <p>節間獲得賞金：${meet.meetPrizeTotal.toLocaleString()}円</p>
-      <p>スポンサー収入：${meet.sponsorIncome.toLocaleString()}円（人気度${state.racer!.popularity}）</p>
-      <p>節間最高着順：${meet.bestFinish === undefined ? '記録なし' : `${meet.bestFinish}着`}</p>
+      <h2>${currentMeet.venue.name} 開催成績</h2>
+      <p>節間得点：${currentMeet.meetPoints}点</p>
+      <p>節間獲得賞金：${currentMeet.meetPrizeTotal.toLocaleString()}円</p>
+      <p>スポンサー収入：${currentMeet.sponsorIncome.toLocaleString()}円（人気度${state.racer!.popularity}）</p>
+      <p>節間最高着順：${currentMeet.bestFinish === undefined ? '記録なし' : `${currentMeet.bestFinish}着`}</p>
       <button class="primary" id="meet-next">次へ</button>
     </div>
   `);
-  document.getElementById('meet-next')!.addEventListener('click', () => renderOffPeriod(meet.venue));
+  document.getElementById('meet-next')!.addEventListener('click', () => renderOffPeriod(currentMeet.venue));
 }
 
 function renderOffPeriod(previousVenue: Venue) {
+  autosave({ kind: 'offPeriod' });
   render(`
     <h1>オフ期間</h1>
     <div class="panel">
       <p>次の開催まであと${OFF_PERIOD_DAYS}日</p>
       <button class="primary" id="off-next">次の節へ</button>
       <button id="retire">引退を考える</button>
-      <div>
-        <button id="save-game">セーブする</button>
-        <div role="status"><small id="save-status"></small></div>
-      </div>
     </div>
   `);
   document.getElementById('off-next')!.addEventListener('click', () => renderPreRaceDay(previousVenue));
   document.getElementById('retire')!.addEventListener('click', () => renderRetireConfirm(() => renderOffPeriod(previousVenue)));
-
-  const status = document.getElementById('save-status')!;
-  let messageTimer: ReturnType<typeof setTimeout> | undefined;
-  document.getElementById('save-game')!.addEventListener('click', () => {
-    clearTimeout(messageTimer);
-    try {
-      saveGame(state.racer!, state.month, state.meetNumber, previousVenue, strategy);
-      status.textContent = 'セーブしました';
-      messageTimer = setTimeout(() => { status.textContent = ''; }, 2000);
-    } catch {
-      status.textContent = 'セーブできませんでした';
-    }
-  });
 }
 
 function renderRetireConfirm(returnToPreviousScreen: () => void) {
@@ -585,6 +581,7 @@ function finishCareer(reason: string) {
   const racer = state.racer!;
   racer.retired = true;
   racer.retiredReason = reason;
+  clearSave();
   renderEnding(decideEnding(racer), racer);
 }
 
@@ -611,6 +608,7 @@ function renderEnding(ending: ReturnType<typeof decideEnding>, racer: Racer) {
 
 function renderSuspension() {
   const racer = state.racer!;
+  autosave({ kind: 'suspension' });
   render(`
     <h1>謹慎期間中：残り${racer.suspensionDaysLeft}日</h1>
     <button class="primary" id="suspension-next">7日進める</button>
@@ -622,13 +620,14 @@ function renderSuspension() {
     } else if (racer.injuryDaysLeft > 0) {
       checkSuspension();
     } else {
-      renderPreRaceDay(meet.venue);
+      renderPreRaceDay(meet!.venue);
     }
   });
 }
 
 function renderInjury() {
   const racer = state.racer!;
+  autosave({ kind: 'injury' });
   render(`
     <h1>大怪我で長期離脱中：残り${racer.injuryDaysLeft}日</h1>
     <button class="primary" id="injury-next">7日進める</button>
@@ -647,6 +646,7 @@ function renderInjury() {
 
 function renderMaternityLeave() {
   const racer = state.racer!;
+  autosave({ kind: 'maternityLeave' });
   render(`
     <h1>出産・育児中：残り${racer.leaveDaysLeft}日</h1>
     <button class="primary" id="leave-next">7日進める</button>
@@ -658,12 +658,13 @@ function renderMaternityLeave() {
     } else {
       racer.stamina = Math.max(0, racer.stamina - 10);
       racer.mental = Math.min(100, racer.mental + 15);
-      renderPreRaceDay(meet.venue);
+      renderPreRaceDay(meet?.venue);
     }
   });
 }
 
 function renderGameOver(reason: string, log: string[] = []) {
+  clearSave();
   render(`
     <h1>GAME OVER</h1>
     <div class="panel gameover">
@@ -677,6 +678,8 @@ function renderGameOver(reason: string, log: string[] = []) {
 }
 
 function restartCareer() {
+  clearSave();
+  meet = null;
   state.racer = null;
   state.month = 1;
   state.meetNumber = 0;
@@ -685,4 +688,50 @@ function restartCareer() {
   renderCharacterCreation();
 }
 
-renderCharacterCreation();
+function bootstrap() {
+  const saved = loadGame();
+  if (!saved) {
+    renderCharacterCreation();
+    return;
+  }
+
+  const { screen } = saved;
+  const event = screen.kind === 'eventChoice' || screen.kind === 'proEvent'
+    ? findEventById(screen.eventId)
+    : undefined;
+  if ((screen.kind === 'eventChoice' && event?.phase !== 'training')
+    || (screen.kind === 'proEvent' && (!event || event.phase === 'training'))) {
+    renderCharacterCreation();
+    return;
+  }
+
+  state.racer = saved.racer;
+  state.month = saved.month;
+  state.meetNumber = saved.meetNumber;
+  strategy = saved.strategy;
+  meet = saved.meet;
+  if (meet) meet.racers[meet.playerLane - 1] = saved.racer;
+
+  switch (screen.kind) {
+    case 'trainingMonth': renderTrainingMonth(); break;
+    case 'eventChoice':
+      state.pendingEvent = event!;
+      renderEventChoice(screen.precedingLog);
+      break;
+    case 'advanceMonth': advanceMonth(screen.log); break;
+    case 'graduation': renderGraduation(); break;
+    case 'proEvent': renderProEvent(event!, saved.racer); break;
+    case 'meetDraw': renderMeetDraw(); break;
+    case 'strategyChoice': renderStrategyChoice(); break;
+    case 'raceResult': renderRaceResult(screen.result, screen.prize, screen.suspensionDays); break;
+    case 'classReview': renderClassReview(screen.review); break;
+    case 'taxReport': renderTaxReport(screen.annualIncome, screen.tax, screen.afterTax); break;
+    case 'meetSummary': renderMeetSummary(); break;
+    case 'offPeriod': renderOffPeriod(meet!.venue); break;
+    case 'suspension': renderSuspension(); break;
+    case 'injury': renderInjury(); break;
+    case 'maternityLeave': renderMaternityLeave(); break;
+  }
+}
+
+bootstrap();
