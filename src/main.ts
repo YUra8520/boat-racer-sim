@@ -1,0 +1,326 @@
+import './styles/main.css';
+import type { Racer, Gender, EventDef, Approach, StTarget, FirstTurnTactic, Venue } from './engine/types';
+import { createRacer, branchList, genderTraits } from './engine/Character';
+import { runMonth, applyCommand, type TrainingCommand } from './engine/Training';
+import { applyChoice } from './engine/EventEngine';
+import { drawMotorsForRace, gradeLabel } from './engine/MotorLottery';
+import { pickRandomVenue, buildRaceEntries } from './engine/RaceSetup';
+import { generateWeather, resolveRace } from './engine/RaceCalc';
+import { calcRacePrize } from './engine/Finance';
+import { LANE_COLORS } from './ui/laneColors';
+
+const app = document.getElementById('app')!;
+
+interface AppState {
+  racer: Racer | null;
+  month: number;
+  pendingEvent: EventDef | null;
+}
+
+const state: AppState = { racer: null, month: 1, pendingEvent: null };
+
+function render(html: string) {
+  app.innerHTML = html;
+}
+
+function statBar(label: string, value: number, cls = ''): string {
+  return `<div><span class="label">${label}</span>${value.toFixed(0)}
+    <div class="bar"><div class="bar-fill ${cls}" style="width:${Math.min(100, value)}%"></div></div>
+  </div>`;
+}
+
+function renderCharacterCreation() {
+  const branches = branchList();
+  render(`
+    <h1>水上の人生 - キャラクター作成</h1>
+    <div class="panel">
+      <p>養成所に入所するレーサーのプロフィールを決めてください。</p>
+      <p>氏名：<input id="name" type="text" value="風間 翔" /></p>
+      <p>入所年齢：<input id="age" type="number" min="15" max="29" value="17" /> 歳</p>
+      <p>性別：
+        <select id="gender">
+          <option value="male">男子（最低体重52.0kg／荒れ水面に強い）</option>
+          <option value="female">女子（最低体重47.0kg／軽量でスピードに優れる）</option>
+        </select>
+      </p>
+      <p>出身支部：
+        <select id="branch">
+          ${branches.map((b) => `<option value="${b}">${b}</option>`).join('')}
+        </select>
+      </p>
+      <button class="primary" id="start">養成所に入所する</button>
+    </div>
+  `);
+
+  document.getElementById('start')!.addEventListener('click', () => {
+    const name = (document.getElementById('name') as HTMLInputElement).value || '名無し';
+    const age = parseInt((document.getElementById('age') as HTMLInputElement).value, 10);
+    const gender = (document.getElementById('gender') as HTMLSelectElement).value as Gender;
+    const branch = (document.getElementById('branch') as HTMLSelectElement).value;
+    state.racer = createRacer(name, age, gender, branch);
+    state.month = 1;
+    renderTrainingMonth();
+  });
+}
+
+function renderTrainingMonth() {
+  const racer = state.racer!;
+  const traits = genderTraits(racer.gender);
+  render(`
+    <h1>養成所編 - ${state.month}か月目 / 12</h1>
+    <div class="panel">
+      <h2>${racer.name}（${racer.age}歳・${traits.label}・${racer.branch}支部）</h2>
+      <div class="stat-grid">
+        ${statBar('操縦技術', racer.technique)}
+        ${statBar('ターン力', racer.turnPower)}
+        ${statBar('ST力', racer.stPower)}
+        ${statBar('体力', racer.stamina)}
+        ${statBar('メンタル', racer.mental)}
+        ${statBar('ストレス', racer.stress, 'stress')}
+      </div>
+      <p>体重：${racer.weight.toFixed(1)}kg（基準 ${racer.minWeight.toFixed(1)}kg）</p>
+    </div>
+    <div class="panel">
+      <h2>今月の訓練コマンド</h2>
+      <div class="choice-list">
+        <button data-cmd="piloting">操縦訓練（技術↑ ターン力↑ 体力↓）</button>
+        <button data-cmd="maintenance">整備訓練（ST力↑）</button>
+        <button data-cmd="fitness">体力/減量訓練（体力↑ 体重↓ ストレス↑）</button>
+        <button data-cmd="rest">休息（体力↑ ストレス↓）</button>
+      </div>
+    </div>
+  `);
+
+  document.querySelectorAll('[data-cmd]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const cmd = (btn as HTMLElement).dataset.cmd as TrainingCommand;
+      const result = runMonth(racer, state.month, cmd);
+      if (result.event) {
+        state.pendingEvent = result.event;
+        renderEventChoice(result.commandLog);
+      } else if (result.gameOver) {
+        renderGameOver(result.gameOverReason ?? '退学');
+      } else {
+        advanceMonth(result.commandLog);
+      }
+    });
+  });
+}
+
+function renderEventChoice(precedingLog: string[]) {
+  const event = state.pendingEvent!;
+  render(`
+    <h1>養成所編 - ${state.month}か月目 / 12</h1>
+    <div class="panel">
+      <div class="commentary-log">${precedingLog.join('\n')}</div>
+    </div>
+    <div class="panel">
+      <h2>${event.title}</h2>
+      <p>${event.description}</p>
+      <div class="choice-list">
+        ${event.choices.map((c, i) => `<button data-choice="${i}">${c.text}</button>`).join('')}
+      </div>
+    </div>
+  `);
+
+  document.querySelectorAll('[data-choice]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const idx = parseInt((btn as HTMLElement).dataset.choice!, 10);
+      const choice = event.choices[idx];
+      const outcome = applyChoice(state.racer!, choice);
+      state.pendingEvent = null;
+      if (outcome.gameOver) {
+        renderGameOver(outcome.reason ?? '退学', outcome.log);
+      } else {
+        advanceMonth(outcome.log);
+      }
+    });
+  });
+}
+
+function advanceMonth(log: string[]) {
+  const racer = state.racer!;
+  render(`
+    <h1>養成所編 - ${state.month}か月目 / 12</h1>
+    <div class="panel"><div class="commentary-log">${log.join('\n')}</div></div>
+    <button class="primary" id="next">次へ</button>
+  `);
+  document.getElementById('next')!.addEventListener('click', () => {
+    if (state.month >= 12) {
+      renderGraduation();
+    } else {
+      state.month += 1;
+      renderTrainingMonth();
+    }
+    void racer;
+  });
+}
+
+function renderGraduation() {
+  render(`
+    <h1>卒業試験 合格！</h1>
+    <div class="panel">
+      <p>${state.racer!.name} は国家試験に合格し、正式にボートレーサーとしてデビューすることになった。</p>
+      <button class="primary" id="debut">プロデビュー1節目へ</button>
+    </div>
+  `);
+  document.getElementById('debut')!.addEventListener('click', () => renderPreRaceDay());
+}
+
+interface ProFlow {
+  venue: Venue;
+  playerLane: number;
+}
+
+const proFlow: ProFlow = { venue: pickRandomVenue(), playerLane: 1 };
+
+function renderPreRaceDay() {
+  proFlow.venue = pickRandomVenue();
+  proFlow.playerLane = 1 + Math.floor(Math.random() * 6);
+  const motors = drawMotorsForRace();
+  const myMotor = motors[proFlow.playerLane - 1];
+
+  render(`
+    <h1>前検日 - モーター抽選</h1>
+    <div class="panel">
+      <p>開催会場：<strong>${proFlow.venue.name}</strong>（${proFlow.venue.waterType}・${proFlow.venue.windTendency}）</p>
+      <p>あなたの艇番：${proFlow.playerLane}号艇</p>
+      <p>割り当てられたモーター：<strong>${gradeLabel(myMotor.grade)}</strong>（2連対率 ${(myMotor.niConsecutiveRate * 100).toFixed(1)}%）</p>
+      <p>出足 ${myMotor.deashi} / 伸び足 ${myMotor.nobi} / 回り足 ${myMotor.mawari}</p>
+      <button class="primary" id="to-sheet">出走表を確認する</button>
+    </div>
+  `);
+  document.getElementById('to-sheet')!.addEventListener('click', () => renderStrategyChoice());
+}
+
+let strategy: { approach: Approach; stTarget: StTarget; tactic: FirstTurnTactic } = {
+  approach: 'wakunari', stTarget: 'hyojun', tactic: 'nige'
+};
+
+function renderStrategyChoice() {
+  const venue = proFlow.venue;
+  render(`
+    <h1>出走表・作戦選択</h1>
+    <div class="panel">
+      <p>会場：${venue.name}　1コース基本勝率 ${(venue.course1WinRate * 100).toFixed(0)}%　荒れやすさ ${venue.roughness}/5</p>
+      <p>あなたの艇番：${proFlow.playerLane}号艇</p>
+    </div>
+    <div class="panel">
+      <h2>進入意欲</h2>
+      <div class="choice-list">
+        <button data-approach="wakunari">枠なり（安定志向）</button>
+        <button data-approach="maezuke">前づけ（コースを奪いに行く）</button>
+      </div>
+    </div>
+    <div class="panel">
+      <h2>スタート目標</h2>
+      <div class="choice-list">
+        <button data-st="zensoku">全速（0.10目標・ハイリスク）</button>
+        <button data-st="hyojun">標準（0.15目標）</button>
+        <button data-st="anzen">安全（0.22目標・フライング回避重視）</button>
+      </div>
+    </div>
+    <div class="panel">
+      <h2>1マーク戦法</h2>
+      <div class="choice-list">
+        <button data-tactic="nige">逃げ</button>
+        <button data-tactic="makuri">まくり</button>
+        <button data-tactic="sashi">差し</button>
+        <button data-tactic="makurizashi">まくり差し</button>
+      </div>
+    </div>
+    <button class="primary" id="confirm">この作戦でレースへ</button>
+  `);
+
+  document.querySelectorAll('[data-approach]').forEach((b) => b.addEventListener('click', () => {
+    strategy.approach = (b as HTMLElement).dataset.approach as Approach;
+    highlight(b);
+  }));
+  document.querySelectorAll('[data-st]').forEach((b) => b.addEventListener('click', () => {
+    strategy.stTarget = (b as HTMLElement).dataset.st as StTarget;
+    highlight(b);
+  }));
+  document.querySelectorAll('[data-tactic]').forEach((b) => b.addEventListener('click', () => {
+    strategy.tactic = (b as HTMLElement).dataset.tactic as FirstTurnTactic;
+    highlight(b);
+  }));
+  document.getElementById('confirm')!.addEventListener('click', () => runRace());
+}
+
+function highlight(el: Element) {
+  const parent = el.parentElement!;
+  parent.querySelectorAll('button').forEach((b) => (b as HTMLElement).style.borderColor = '#3a4758');
+  (el as HTMLElement).style.borderColor = '#e8c21a';
+}
+
+function runRace() {
+  const venue = proFlow.venue;
+  const weather = generateWeather(venue);
+  const entries = buildRaceEntries(state.racer!, proFlow.playerLane, strategy.approach, strategy.stTarget, strategy.tactic);
+  const result = resolveRace(venue, weather, entries);
+
+  const sheetRows = result.entries
+    .slice()
+    .sort((a, b) => a.lane - b.lane)
+    .map((e) => {
+      const c = LANE_COLORS[e.lane];
+      const isPlayer = e.racer === state.racer;
+      return `<tr style="${isPlayer ? 'outline:2px solid #e8c21a;' : ''}">
+        <td><span class="lane-badge" style="background:${c.bg};color:${c.fg}">${e.lane}</span></td>
+        <td>${isPlayer ? '<strong>' + e.racer.name + '（あなた）</strong>' : e.racer.name}</td>
+        <td>${gradeLabel(e.motor.grade)}</td>
+        <td>${e.course}</td>
+        <td>${e.flying ? 'F' : e.lateStart ? 'L' : e.st.toFixed(2)}</td>
+        <td>${e.capsized ? '転覆' : e.disqualified ? '失格' : (e.finishOrder ?? '-') + '着'}</td>
+      </tr>`;
+    }).join('');
+
+  const player = result.entries.find((e) => e.racer === state.racer)!;
+  const prize = calcRacePrize(player.finishOrder ?? 6, player.disqualified);
+  if (!player.disqualified) {
+    state.racer!.totalPrizeMoney += prize.total;
+  }
+  state.racer!.careerStarts += 1;
+
+  render(`
+    <h1>${venue.name} - レース結果</h1>
+    <div class="big-clock">ST ${player.st >= 0 ? player.st.toFixed(2) : 'F.' + Math.abs(player.st).toFixed(2)}</div>
+    <div class="panel"><div class="commentary-log">${result.commentary.join('\n')}</div></div>
+    <div class="panel">
+      <div class="table-scroll">
+        <table class="race-sheet">
+          <thead><tr><th>枠</th><th>選手</th><th>モーター</th><th>進入</th><th>ST</th><th>着順</th></tr></thead>
+          <tbody>${sheetRows}</tbody>
+        </table>
+      </div>
+    </div>
+    <div class="panel">
+      <h2>収支</h2>
+      <p>着順：${player.disqualified ? (player.capsized ? '転覆・失格' : 'フライング・失格') : player.finishOrder + '着'}</p>
+      <p>賞金：${prize.prize.toLocaleString()}円　完走手当：${prize.allowance.toLocaleString()}円　合計：${prize.total.toLocaleString()}円</p>
+      <p>生涯獲得賞金：${state.racer!.totalPrizeMoney.toLocaleString()}円</p>
+    </div>
+    <button class="primary" id="next-race">次のレースへ（MVPはここまで）</button>
+  `);
+
+  document.getElementById('next-race')!.addEventListener('click', () => renderPreRaceDay());
+}
+
+function renderGameOver(reason: string, log: string[] = []) {
+  render(`
+    <h1>GAME OVER</h1>
+    <div class="panel gameover">
+      <p>${state.racer?.name ?? '選手'} の挑戦はここで終わった。</p>
+      <p><strong>理由：${reason}</strong></p>
+      ${log.length ? `<div class="commentary-log">${log.join('\n')}</div>` : ''}
+    </div>
+    <button class="primary" id="retry">もう一度、養成所から始める</button>
+  `);
+  document.getElementById('retry')!.addEventListener('click', () => {
+    state.racer = null;
+    state.month = 1;
+    renderCharacterCreation();
+  });
+}
+
+renderCharacterCreation();

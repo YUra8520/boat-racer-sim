@@ -1,0 +1,184 @@
+{
+  "_note": "選択肢のeffectsはステータス増減。stressが100到達、weightが上限超過、gameOverFlagがtrueの選択を選ぶと即ゲームオーバー。probabilityはそのターンに発生する確率(0-1)。",
+  "events": [
+    {
+      "id": "training_weight_struggle",
+      "phase": "training",
+      "monthRange": [1, 12],
+      "probability": 0.35,
+      "title": "減量苦",
+      "description": "体重がじわじわ増えてきた。制限体重まであと少し。どう対応する？",
+      "choices": [
+        { "id": "diet_hard", "text": "厳しい減量（サウナ・断食気味の食事制限）", "effects": { "weight": -1.5, "stamina": -8, "stress": 12 } },
+        { "id": "diet_normal", "text": "いつも通りの節制を続ける", "effects": { "weight": -0.5, "stamina": -2, "stress": 4 } },
+        { "id": "ignore", "text": "今は我慢せず普通に食べる", "effects": { "weight": 1.2, "stress": -5 } }
+      ]
+    },
+    {
+      "id": "training_night_snack_temptation",
+      "phase": "training",
+      "monthRange": [1, 12],
+      "probability": 0.2,
+      "title": "禁制品の誘惑",
+      "description": "寮内でこっそりスマホとスナック菓子を隠し持つ先輩訓練生に誘われた。",
+      "choices": [
+        { "id": "refuse", "text": "断る", "effects": { "stress": -3 } },
+        { "id": "accept", "text": "ついスマホを借りて使ってしまう", "effects": { "stress": -20, "disciplineRisk": 1 } },
+        { "id": "report", "text": "指導員に報告する", "effects": { "stress": 2, "trust": 5 } }
+      ]
+    },
+    {
+      "id": "training_discipline_violation_caught",
+      "phase": "training",
+      "monthRange": [1, 12],
+      "probability": 0.15,
+      "requiresFlag": "disciplineRisk",
+      "title": "抜き打ち検査",
+      "description": "寮内の抜き打ち検査。隠し持っていた禁制品が見つかるかどうか……。",
+      "choices": [
+        {
+          "id": "caught",
+          "text": "（結果は選べない：発覚）",
+          "effects": {},
+          "gameOverChance": 0.6,
+          "gameOverReason": "規律違反（禁制品の隠し持ち）による即日退学"
+        }
+      ]
+    },
+    {
+      "id": "training_mock_race_injury",
+      "phase": "training",
+      "monthRange": [3, 12],
+      "probability": 0.1,
+      "title": "模擬レースでの転倒",
+      "description": "訓練艇でのターン練習中、バランスを崩した。",
+      "choices": [
+        { "id": "minor", "text": "（結果は選べない）", "effects": { "stamina": -15, "stress": 10 }, "gameOverChance": 0.15, "gameOverReason": "模擬レースでの大怪我により訓練継続不可" }
+      ]
+    },
+    {
+      "id": "training_stress_limit",
+      "phase": "training",
+      "monthRange": [2, 12],
+      "probability": 0,
+      "title": "限界",
+      "description": "ホームシックと厳しい訓練が重なり、心が折れそうだ。",
+      "triggerCondition": "stress >= 90",
+      "choices": [
+        { "id": "endure", "text": "歯を食いしばって耐える", "effects": { "stress": -10, "mental": 3 } },
+        { "id": "quit", "text": "もう無理だ……自主退学を申し出る", "effects": {}, "gameOverFlag": true, "gameOverReason": "ストレス限界による自主退学" }
+      ]
+    },
+    {
+      "id": "training_bond_with_peer",
+      "phase": "training",
+      "monthRange": [1, 12],
+      "probability": 0.25,
+      "title": "同期との絆",
+      "description": "同部屋の同期が、消灯後にこっそり悩みを打ち明けてきた。",
+      "choices": [
+        { "id": "listen", "text": "じっくり話を聞く", "effects": { "stress": -8, "mental": 2 } },
+        { "id": "brush_off", "text": "眠いので明日にしてもらう", "effects": { "stress": 1 } }
+      ]
+    },
+    {
+      "id": "training_instructor_guidance",
+      "phase": "training",
+      "monthRange": [1, 12],
+      "probability": 0.3,
+      "title": "指導員からの特訓",
+      "description": "指導員がマンツーマンでターンの指導をしてくれるという。体力は消耗するが上達が見込める。",
+      "choices": [
+        { "id": "accept", "text": "お願いします", "effects": { "technique": 6, "stamina": -10, "stress": 5 } },
+        { "id": "decline", "text": "今日は体調を優先して辞退する", "effects": { "stamina": 3 } }
+      ]
+    },
+    {
+      "id": "training_weight_check",
+      "phase": "training",
+      "monthRange": [3, 6, 9, 12],
+      "probability": 1.0,
+      "title": "定期体重測定",
+      "description": "定期の体重測定日。基準（男子52.0kg／女子47.0kg）を超えていないか……。",
+      "choices": [
+        {
+          "id": "check",
+          "text": "（結果は体重値で自動判定）",
+          "effects": {},
+          "weightCheckGameOver": true,
+          "gameOverReason": "定期測定での体重オーバー"
+        }
+      ]
+    },
+    {
+      "id": "training_midterm_exam",
+      "phase": "training",
+      "monthRange": [6],
+      "probability": 1.0,
+      "title": "進級試験",
+      "description": "6か月目、進級試験の日。これまでの技術・体力の積み重ねが問われる。",
+      "choices": [
+        {
+          "id": "take_exam",
+          "text": "試験に臨む",
+          "effects": {},
+          "examCheck": "midterm",
+          "gameOverReason": "進級試験の基準未達による退学"
+        }
+      ]
+    },
+    {
+      "id": "training_final_exam",
+      "phase": "training",
+      "monthRange": [12],
+      "probability": 1.0,
+      "title": "卒業試験（国家試験）",
+      "description": "1年間の集大成。この試験に合格すれば、正式にボートレーサーとしてデビューする。",
+      "choices": [
+        {
+          "id": "take_exam",
+          "text": "試験に臨む",
+          "effects": {},
+          "examCheck": "final",
+          "gameOverReason": "卒業試験（国家試験）不合格による退学"
+        }
+      ]
+    },
+    {
+      "id": "training_female_only_note",
+      "phase": "training",
+      "monthRange": [1, 12],
+      "probability": 0.1,
+      "requiresGender": "female",
+      "title": "先輩女子レーサーの話",
+      "description": "オールレディースなど女子限定戦の存在と、結婚後の産休・育休制度について先輩から聞いた。",
+      "choices": [
+        { "id": "listen", "text": "将来設計の参考にする", "effects": { "mental": 2 } }
+      ]
+    },
+    {
+      "id": "pro_first_motor_lottery_flavor",
+      "phase": "pro",
+      "monthRange": [1, 12],
+      "probability": 0.2,
+      "title": "前検日の空気",
+      "description": "前検日、モーター部品が所狭しと並ぶピットの空気は独特の緊張感がある。",
+      "choices": [
+        { "id": "observe", "text": "他の選手のモーターチェックを観察する", "effects": { "mental": 1 } }
+      ]
+    },
+    {
+      "id": "pro_veteran_conversion_inya",
+      "phase": "pro",
+      "monthRange": [1, 12],
+      "probability": 0,
+      "title": "イン屋への転向",
+      "description": "年齢とともにターンの瞬発力は衰えるが、進入の駆け引きで生きる道がある。",
+      "triggerCondition": "age >= 45",
+      "choices": [
+        { "id": "convert", "text": "イン屋（前づけ主体の戦法）へ転向する", "effects": { "playstyle": "inya" } },
+        { "id": "stay", "text": "まだこれまでの戦法を貫く", "effects": {} }
+      ]
+    }
+  ]
+}

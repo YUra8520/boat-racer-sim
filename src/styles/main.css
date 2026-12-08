@@ -1,0 +1,127 @@
+* { box-sizing: border-box; }
+html, body {
+  margin: 0; padding: 0;
+  width: 100%;
+  overflow-x: hidden;
+  background: #0b0f14;
+  color: #e8e8e0;
+  font-family: "Yu Gothic", "Hiragino Sans", sans-serif;
+}
+#app {
+  max-width: 920px;
+  width: 100%;
+  margin: 0 auto;
+  padding: 16px 20px 60px;
+}
+h1, h2, h3 { font-weight: 700; letter-spacing: 0.02em; }
+h1 { font-size: 22px; border-bottom: 2px solid #e8c21a; padding-bottom: 8px; margin-bottom: 16px; }
+h2 { font-size: 18px; color: #e8c21a; }
+
+.panel {
+  background: #121821;
+  border: 1px solid #2a3340;
+  border-radius: 6px;
+  padding: 14px 16px;
+  margin-bottom: 14px;
+}
+
+.stat-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+  gap: 8px;
+  font-size: 13px;
+}
+.stat-grid div span.label { color: #9aa7b5; margin-right: 4px; }
+
+button {
+  background: #1a2330;
+  color: #e8e8e0;
+  border: 1px solid #3a4758;
+  border-radius: 4px;
+  padding: 10px 14px;
+  margin: 4px 6px 4px 0;
+  cursor: pointer;
+  font-size: 14px;
+}
+button:hover { background: #24344a; border-color: #e8c21a; }
+button.primary { background: #a8231f; border-color: #e8c21a; font-weight: 700; }
+button.primary:hover { background: #c22924; }
+
+select, input[type=text], input[type=number] {
+  background: #0b0f14;
+  color: #e8e8e0;
+  border: 1px solid #3a4758;
+  border-radius: 4px;
+  padding: 8px;
+  font-size: 14px;
+  width: 100%;
+  max-width: 100%;
+  margin-top: 4px;
+}
+
+.commentary-log {
+  background: #05070a;
+  border: 1px solid #2a3340;
+  border-radius: 4px;
+  padding: 12px;
+  font-family: "MS Gothic", monospace;
+  font-size: 14px;
+  line-height: 1.7;
+  min-height: 60px;
+  white-space: pre-wrap;
+}
+
+.table-scroll {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+table.race-sheet {
+  width: 100%;
+  min-width: 480px;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+table.race-sheet th, table.race-sheet td {
+  border: 1px solid #2a3340;
+  padding: 6px 8px;
+  text-align: center;
+}
+table.race-sheet th { background: #1a2330; }
+.lane-badge {
+  display: inline-block;
+  width: 26px; height: 26px; line-height: 26px;
+  border-radius: 50%;
+  font-weight: 700;
+}
+
+.big-clock {
+  font-family: "MS Gothic", monospace;
+  font-size: clamp(26px, 9vw, 40px);
+  letter-spacing: 4px;
+  color: #e8c21a;
+  text-align: center;
+  padding: 10px 0;
+  border: 2px solid #e8c21a;
+  border-radius: 8px;
+  background: #05070a;
+  margin-bottom: 14px;
+}
+
+.gameover {
+  border: 2px solid #a8231f;
+  background: #1a0d0d;
+}
+
+.choice-list button { display: block; width: 100%; text-align: left; }
+
+.bar {
+  background: #0b0f14;
+  border: 1px solid #2a3340;
+  border-radius: 4px;
+  height: 10px;
+  overflow: hidden;
+}
+.bar-fill { height: 100%; background: #e8c21a; }
+.bar-fill.stress { background: #a8231f; }
