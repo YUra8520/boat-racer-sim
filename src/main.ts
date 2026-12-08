@@ -1,5 +1,5 @@
 import './styles/main.css';
-import type { Racer, Gender, EventDef, Approach, StTarget, FirstTurnTactic, Venue, Motor } from './engine/types';
+import type { Racer, Gender, EventDef, Approach, StTarget, FirstTurnTactic, Venue, Meet, MeetGrade } from './engine/types';
 import { createRacer, branchList, genderTraits } from './engine/Character';
 import { runMonth, applyCommand, type TrainingCommand } from './engine/Training';
 import { applyChoice, pickEventForTurn } from './engine/EventEngine';
@@ -174,20 +174,20 @@ function renderGraduation() {
 const MEET_LENGTH = 5;
 const OFF_PERIOD_DAYS = 10;
 
-interface Meet {
-  venue: Venue;
-  motors: Motor[];
-  racers: Racer[];
-  playerLane: number;
-  meetDay: number;
-  meetPoints: number;
-  meetPrizeTotal: number;
-  isWomenOnly: boolean;
-  isFinalMeet: boolean;
-  bestFinish?: number;
-}
-
 let meet: Meet;
+
+const MEET_GRADE_LABEL: Record<MeetGrade, string> = {
+  general: '一般戦',
+  select: '選抜戦',
+  sg: '賞金王決定戦'
+};
+
+function pickMeetGrade(racerClass: Racer['class']): MeetGrade {
+  // 出場条件と発生確率はゲーム用の近似値。
+  if (racerClass === 'A1' && Math.random() < 0.01) return 'sg';
+  if ((racerClass === 'A2' || racerClass === 'A1') && Math.random() < 0.08) return 'select';
+  return 'general';
+}
 
 function renderPreRaceDay(previousVenue?: Venue) {
   const racer = state.racer!;
@@ -196,13 +196,14 @@ function renderPreRaceDay(previousVenue?: Venue) {
     return;
   }
   state.meetNumber += 1;
-  const event = pickEventForTurn('pro', state.meetNumber, racer);
-  const isWomenOnly = racer.gender === 'female' && Math.random() < 0.15;
+  const grade = pickMeetGrade(racer.class);
+  const event = grade === 'general' ? pickEventForTurn('pro', state.meetNumber, racer) : null;
+  const isWomenOnly = grade === 'general' && racer.gender === 'female' && Math.random() < 0.15;
   const venue = pickRandomVenue(previousVenue);
   const playerLane = 1 + Math.floor(Math.random() * 6);
   const motors = drawMotorsForRace();
   meet = {
-    venue, motors, playerLane,
+    grade, venue, motors, playerLane,
     racers: motors.map((_, index) => index + 1 === playerLane
       ? racer
       : npcRacer(index + 1, isWomenOnly ? 'female' : undefined)),
@@ -217,6 +218,11 @@ function renderPreRaceDay(previousVenue?: Venue) {
 
 function womenOnlyBadge() {
   return meet.isWomenOnly ? ' <span class="meet-badge">女子限定戦</span>' : '';
+}
+
+function meetGradeBadge(showGeneral = false) {
+  if (meet.grade === 'general' && !showGeneral) return '';
+  return `<span class="meet-badge">【${MEET_GRADE_LABEL[meet.grade]}】</span> `;
 }
 
 function renderProEvent(event: EventDef, racer: Racer) {
@@ -251,7 +257,7 @@ function renderMeetDraw() {
   const myMotor = motors[playerLane - 1];
 
   render(`
-    <h1>第${state.meetNumber}節 1日目 - 前検日・モーター抽選${womenOnlyBadge()}</h1>
+    <h1>${meetGradeBadge()}第${state.meetNumber}節 1日目 - 前検日・モーター抽選${womenOnlyBadge()}</h1>
     <div class="panel">
       <p>開催会場：<strong>${venue.name}</strong>（${venue.waterType}・${venue.windTendency}）</p>
       <p>あなたの艇番：${playerLane}号艇</p>
@@ -280,7 +286,7 @@ function renderRaceDayIntro() {
 function renderStrategyChoice(dayIntro = '') {
   const { venue, playerLane } = meet;
   render(`
-    <h1>出走表・作戦選択${womenOnlyBadge()}</h1>
+    <h1>${meetGradeBadge()}出走表・作戦選択${womenOnlyBadge()}</h1>
     <div class="panel">
       ${dayIntro}
       <p>会場：${venue.name}　1コース基本勝率 ${(venue.course1WinRate * 100).toFixed(0)}%　荒れやすさ ${venue.roughness}/5</p>
@@ -358,7 +364,7 @@ function runRace() {
     }).join('');
 
   const player = result.entries.find((e) => e.racer === state.racer)!;
-  const prize = calcRacePrize(player.finishOrder ?? 6, player.disqualified);
+  const prize = calcRacePrize(player.finishOrder ?? 6, player.disqualified, meet.grade);
   const suspensionDays = applyRaceResultToCareer(racer, player, prize);
   meet.meetPoints += raceFinishPoints(player);
   meet.meetPrizeTotal += prize.total;
@@ -461,7 +467,7 @@ function checkSuspension() {
 
 function renderMeetSummary() {
   render(`
-    <h1>節間成績</h1>
+    <h1>${meetGradeBadge(true)}節間成績</h1>
     <div class="panel">
       <h2>${meet.venue.name} 開催成績</h2>
       <p>節間得点：${meet.meetPoints}点</p>

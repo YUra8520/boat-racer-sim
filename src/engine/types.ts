@@ -32,6 +32,22 @@ export interface Racer {
   retiredReason?: string;
 }
 
+export type MeetGrade = 'general' | 'select' | 'sg';
+
+export interface Meet {
+  grade: MeetGrade;
+  venue: Venue;
+  motors: Motor[];
+  racers: Racer[];
+  playerLane: number;
+  meetDay: number;
+  meetPoints: number;
+  meetPrizeTotal: number;
+  isWomenOnly: boolean;
+  isFinalMeet: boolean;
+  bestFinish?: number;
+}
+
 export interface Venue {
   id: string;
   name: string;

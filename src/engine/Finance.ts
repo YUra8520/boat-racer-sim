@@ -1,13 +1,18 @@
-// 一般戦（グレードなし）の簡易賞金テーブル。単位：円。
+import type { MeetGrade } from './types';
+
+// 賞金と倍率はゲーム用の近似値。単位：円。
 const GENERAL_PRIZE_BY_ORDER = [850000, 350000, 230000, 160000, 120000, 100000];
 const COMPLETION_ALLOWANCE = 15000; // 完走手当
+const PRIZE_MULTIPLIER: Record<MeetGrade, number> = { general: 1, select: 2.5, sg: 6 };
 
-export function calcRacePrize(finishOrder: number, disqualified: boolean): { prize: number; allowance: number; total: number } {
+export function calcRacePrize(finishOrder: number, disqualified: boolean, grade: MeetGrade = 'general'): { prize: number; allowance: number; total: number } {
   if (disqualified) {
     return { prize: 0, allowance: 0, total: 0 };
   }
-  const prize = GENERAL_PRIZE_BY_ORDER[finishOrder - 1] ?? 0;
-  return { prize, allowance: COMPLETION_ALLOWANCE, total: prize + COMPLETION_ALLOWANCE };
+  const multiplier = PRIZE_MULTIPLIER[grade];
+  const prize = Math.round((GENERAL_PRIZE_BY_ORDER[finishOrder - 1] ?? 0) * multiplier);
+  const allowance = Math.round(COMPLETION_ALLOWANCE * multiplier);
+  return { prize, allowance, total: prize + allowance };
 }
 
 export function calcProgressiveTax(annualIncome: number): number {
