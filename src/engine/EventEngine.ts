@@ -2,6 +2,19 @@ import type { EventDef, EventChoice, Racer } from './types';
 import eventsData from '../data/events.json';
 
 const ALL_EVENTS = (eventsData as { events: EventDef[] }).events;
+const STAT_LABELS: Record<string, string> = {
+  technique: '操縦技術',
+  turnPower: 'ターン力',
+  stPower: 'ST力',
+  stamina: '体力',
+  mental: 'メンタル',
+  stress: 'ストレス',
+  weight: '体重',
+  rivalBond: 'ライバルとの関係',
+  popularity: '人気度',
+  disciplineRisk: '規律違反リスク',
+  menteeBond: '後輩との関係',
+};
 
 export interface ResolvedOutcome {
   gameOver: boolean;
@@ -90,23 +103,34 @@ export function applyChoice(racer: Racer, choice: EventChoice): ResolvedOutcome 
     log.push('今回は大事に至らず切り抜けた。');
   }
 
+  const changes: string[] = [];
   for (const [key, value] of Object.entries(choice.effects)) {
     if (typeof value === 'number') {
       const cur = (racer as unknown as Record<string, number>)[key];
       if (typeof cur === 'number') {
-        (racer as unknown as Record<string, number>)[key] = clampStat(key, cur + value);
+        const next = clampStat(key, cur + value);
+        (racer as unknown as Record<string, number>)[key] = next;
+        const delta = next - cur;
+        if (delta !== 0 && Object.hasOwn(STAT_LABELS, key)) {
+          const amount = Number.isInteger(delta) ? String(delta) : delta.toFixed(1);
+          changes.push(`${STAT_LABELS[key]}${delta > 0 ? '+' : ''}${amount}`);
+        }
       }
     } else {
       (racer as unknown as Record<string, unknown>)[key] = value;
     }
   }
 
-  if (racer.stress >= 100) {
-    return { gameOver: true, reason: 'ストレス限界による緊急離脱', log: [...log, 'ストレスが限界を超えた。'] };
+  const stressLimitReached = racer.stress >= 100;
+  if (!stressLimitReached && log.length === 0) {
+    log.push(`「${choice.text}」を選んだ。`);
+  }
+  if (changes.length > 0) {
+    log.push(`変化：${changes.join('、')}`);
   }
 
-  if (log.length === 0) {
-    log.push(`「${choice.text}」を選んだ。`);
+  if (stressLimitReached) {
+    return { gameOver: true, reason: 'ストレス限界による緊急離脱', log: [...log, 'ストレスが限界を超えた。'] };
   }
 
   return { gameOver: false, log };

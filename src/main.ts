@@ -26,6 +26,7 @@ const state: AppState = { racer: null, month: 1, meetNumber: 0, pendingEvent: nu
 
 function render(html: string) {
   app.innerHTML = html;
+  window.scrollTo(0, 0);
 }
 
 function statBar(label: string, value: number, cls = ''): string {
