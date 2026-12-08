@@ -42,8 +42,10 @@ export type MeetGrade = 'general' | 'select' | 'sg';
 export interface Meet {
   grade: MeetGrade;
   venue: Venue;
+  // Parallel rosters in participant order, with the player at index 0.
   motors: Motor[];
   racers: Racer[];
+  laneSchedule: number[];
   playerLane: number;
   meetDay: number;
   meetPoints: number;

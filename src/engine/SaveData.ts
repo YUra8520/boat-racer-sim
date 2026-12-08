@@ -3,7 +3,7 @@ import type { calcRacePrize } from './Finance';
 import type { reviewClass } from './CareerProgress';
 
 const SAVE_KEY = 'boat-racer-sim-save';
-const SAVE_VERSION = 2;
+const SAVE_VERSION = 3;
 
 export interface Strategy {
   approach: Approach;
@@ -80,11 +80,16 @@ function isMeet(value: unknown): value is Meet {
     && typeof value.venue.name === 'string'
     && Number.isFinite(value.venue.course1WinRate)
     && isLane(value.playerLane)
+    && Array.isArray(value.laneSchedule) && value.laneSchedule.length === 5
+    && value.laneSchedule.every(isLane)
+    && new Set(value.laneSchedule).size === 5
+    && typeof value.meetDay === 'number' && Number.isInteger(value.meetDay)
+    && value.laneSchedule[value.meetDay - 1] === value.playerLane
     && Array.isArray(value.motors) && value.motors.length === 6
     && value.motors.every((motor) => isRecord(motor) && Number.isFinite(motor.niConsecutiveRate))
     && Array.isArray(value.racers) && value.racers.length === 6
     && value.racers.every(isRecord)
-    && [value.meetDay, value.meetPoints, value.meetPrizeTotal, value.sponsorIncome].every(Number.isFinite);
+    && [value.meetPoints, value.meetPrizeTotal, value.sponsorIncome].every(Number.isFinite);
 }
 
 function isLog(value: unknown): value is string[] {

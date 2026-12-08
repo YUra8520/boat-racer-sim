@@ -5,6 +5,27 @@ import venuesData from '../data/venues.json';
 
 const VENUES = (venuesData as { venues: Venue[] }).venues;
 
+export function generateLaneSchedule(): number[] {
+  const lanes = [1, 2, 3, 4, 5, 6];
+  for (let i = lanes.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [lanes[i], lanes[j]] = [lanes[j], lanes[i]];
+  }
+  return lanes.slice(0, 5);
+}
+
+export function assignLanesForDay<T>(roster: T[], playerLane: number): T[] {
+  const byLane: T[] = new Array(6);
+  byLane[playerLane - 1] = roster[0];
+  let slot = 1;
+  for (let lane = 1; lane <= 6; lane++) {
+    if (lane === playerLane) continue;
+    byLane[lane - 1] = roster[slot];
+    slot += 1;
+  }
+  return byLane;
+}
+
 export function pickRandomVenue(previousVenue?: Venue): Venue {
   const venues = VENUES.filter((venue) => venue.id !== previousVenue?.id);
   return venues[Math.floor(Math.random() * venues.length)];

@@ -5,7 +5,7 @@ import { runMonth, applyCommand, type TrainingCommand } from './engine/Training'
 import { applyChoice, findEventById, pickEventForTurn } from './engine/EventEngine';
 import { decideEnding, MANDATORY_RETIREMENT_AGE } from './engine/Ending';
 import { drawMotorsForRace, gradeLabel } from './engine/MotorLottery';
-import { pickRandomVenue, buildRaceEntries, npcRacer } from './engine/RaceSetup';
+import { assignLanesForDay, buildRaceEntries, generateLaneSchedule, npcRacer, pickRandomVenue } from './engine/RaceSetup';
 import { generateWeather, resolveRace } from './engine/RaceCalc';
 import { calcRacePrize, calcSponsorIncome } from './engine/Finance';
 import { applyRaceResultToCareer, raceFinishPoints, reviewClass, settleTax } from './engine/CareerProgress';
@@ -227,17 +227,17 @@ function renderPreRaceDay(previousVenue?: Venue) {
     : null;
   const isWomenOnly = grade === 'general' && racer.gender === 'female' && Math.random() < 0.15;
   const venue = pickRandomVenue(previousVenue);
-  const playerLane = 1 + Math.floor(Math.random() * 6);
+  const laneSchedule = generateLaneSchedule();
+  const playerLane = laneSchedule[0];
   const motors = drawMotorsForRace();
   const excludedNames = new Set<string>();
   meet = {
-    grade, venue, motors, playerLane,
-    racers: motors.map((_, index) => {
-      if (index + 1 === playerLane) return racer;
-      const npc = npcRacer(index + 1, isWomenOnly ? 'female' : undefined, excludedNames);
+    grade, venue, motors, laneSchedule, playerLane,
+    racers: [racer, ...Array.from({ length: 5 }, (_, index) => {
+      const npc = npcRacer(index + 2, isWomenOnly ? 'female' : undefined, excludedNames);
       excludedNames.add(npc.name);
       return npc;
-    }),
+    })],
     meetDay: 1, meetPoints: 0, meetPrizeTotal: 0, sponsorIncome: 0, isWomenOnly, isFinalMeet: false
   };
   if (event) {
@@ -286,7 +286,7 @@ function renderProEvent(event: EventDef, racer: Racer) {
 
 function renderMeetDraw() {
   const { venue, playerLane, motors } = meet!;
-  const myMotor = motors[playerLane - 1];
+  const myMotor = motors[0];
 
   autosave({ kind: 'meetDraw' });
   render(`
@@ -308,17 +308,15 @@ let strategy: Strategy = {
   approach: 'wakunari', stTarget: 'hyojun', tactic: 'nige'
 };
 
-function renderRaceDayIntro() {
+function renderStrategyChoice() {
   const currentMeet = meet!;
-  const motor = currentMeet.motors[currentMeet.playerLane - 1];
-  renderStrategyChoice(`
+  const { venue, playerLane, motors } = currentMeet;
+  const motor = motors[0];
+  const dayIntro = `
     <p>${currentMeet.meetDay}日目${currentMeet.meetDay === MEET_LENGTH ? '（開催最終日）' : ''}</p>
     <p>モーター：<strong>${gradeLabel(motor.grade)}</strong>（2連対率 ${(motor.niConsecutiveRate * 100).toFixed(1)}%）</p>
-  `);
-}
-
-function renderStrategyChoice(dayIntro = '') {
-  const { venue, playerLane } = meet!;
+    <p>出足 ${motor.deashi} / 伸び足 ${motor.nobi} / 回り足 ${motor.mawari}</p>
+  `;
   let chosenApproach = false;
   let chosenSt = false;
   let chosenTactic = false;
@@ -394,7 +392,9 @@ function runRace() {
   const racer = state.racer!;
   const { venue, playerLane, motors, racers } = currentMeet;
   const weather = generateWeather(venue);
-  const entries = buildRaceEntries(racer, playerLane, strategy.approach, strategy.stTarget, strategy.tactic, motors, racers);
+  const racersForDay = assignLanesForDay(racers, playerLane);
+  const motorsForDay = assignLanesForDay(motors, playerLane);
+  const entries = buildRaceEntries(racer, playerLane, strategy.approach, strategy.stTarget, strategy.tactic, motorsForDay, racersForDay);
   const result = resolveRace(venue, weather, entries);
 
   const player = result.entries.find((e) => e.lane === playerLane)!;
@@ -537,7 +537,8 @@ function checkSuspension() {
     renderMeetSummary();
   } else {
     currentMeet.meetDay += 1;
-    renderRaceDayIntro();
+    currentMeet.playerLane = currentMeet.laneSchedule[currentMeet.meetDay - 1];
+    renderStrategyChoice();
   }
 }
 
@@ -720,7 +721,7 @@ function bootstrap() {
   state.meetNumber = saved.meetNumber;
   strategy = saved.strategy;
   meet = saved.meet;
-  if (meet) meet.racers[meet.playerLane - 1] = saved.racer;
+  if (meet) meet.racers[0] = saved.racer;
 
   switch (screen.kind) {
     case 'trainingMonth': renderTrainingMonth(); break;
