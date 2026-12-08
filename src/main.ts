@@ -2,7 +2,8 @@ import './styles/main.css';
 import type { Racer, Gender, EventDef, Approach, StTarget, FirstTurnTactic, Venue, Motor } from './engine/types';
 import { createRacer, branchList, genderTraits } from './engine/Character';
 import { runMonth, applyCommand, type TrainingCommand } from './engine/Training';
-import { applyChoice } from './engine/EventEngine';
+import { applyChoice, pickEventForTurn } from './engine/EventEngine';
+import { decideEnding, MANDATORY_RETIREMENT_AGE } from './engine/Ending';
 import { drawMotorsForRace, gradeLabel } from './engine/MotorLottery';
 import { pickRandomVenue, buildRaceEntries, npcRacer } from './engine/RaceSetup';
 import { generateWeather, resolveRace } from './engine/RaceCalc';
@@ -15,10 +16,11 @@ const app = document.getElementById('app')!;
 interface AppState {
   racer: Racer | null;
   month: number;
+  meetNumber: number;
   pendingEvent: EventDef | null;
 }
 
-const state: AppState = { racer: null, month: 1, pendingEvent: null };
+const state: AppState = { racer: null, month: 1, meetNumber: 0, pendingEvent: null };
 
 function render(html: string) {
   app.innerHTML = html;
@@ -180,33 +182,73 @@ interface Meet {
   meetDay: number;
   meetPoints: number;
   meetPrizeTotal: number;
+  isFinalMeet: boolean;
   bestFinish?: number;
 }
 
 let meet: Meet;
 
 function renderPreRaceDay(previousVenue?: Venue) {
+  const racer = state.racer!;
+  state.meetNumber += 1;
+  const event = pickEventForTurn('pro', state.meetNumber, racer);
   const venue = pickRandomVenue(previousVenue);
   const playerLane = 1 + Math.floor(Math.random() * 6);
   const motors = drawMotorsForRace();
   meet = {
     venue, motors, playerLane,
-    racers: motors.map((_, index) => index + 1 === playerLane ? state.racer! : npcRacer(index + 1)),
-    meetDay: 1, meetPoints: 0, meetPrizeTotal: 0
+    racers: motors.map((_, index) => index + 1 === playerLane ? racer : npcRacer(index + 1)),
+    meetDay: 1, meetPoints: 0, meetPrizeTotal: 0, isFinalMeet: false
   };
+  if (event) {
+    renderProEvent(event, racer);
+  } else {
+    renderMeetDraw();
+  }
+}
+
+function renderProEvent(event: EventDef, racer: Racer) {
+  render(`
+    <h1>第${state.meetNumber}節 - 前検日</h1>
+    <div class="panel">
+      <h2>${event.title}</h2>
+      <p>${event.description.replaceAll('{rivalName}', racer.rivalName)}</p>
+      <div class="choice-list">
+        ${event.choices.map((choice, index) => `<button data-choice="${index}">${choice.text}</button>`).join('')}
+      </div>
+      <button id="retire">引退を考える</button>
+    </div>
+  `);
+  document.querySelectorAll<HTMLButtonElement>('[data-choice]').forEach((button) => {
+    button.addEventListener('click', () => {
+      const outcome = applyChoice(racer, event.choices[Number(button.dataset.choice)]);
+      if (outcome.gameOver) {
+        renderGameOver(outcome.reason ?? '現役続行不能', outcome.log);
+      } else {
+        renderMeetDraw();
+      }
+    });
+  });
+  document.getElementById('retire')!.addEventListener('click', () => renderRetireConfirm(() => renderProEvent(event, racer)));
+}
+
+function renderMeetDraw() {
+  const { venue, playerLane, motors } = meet;
   const myMotor = motors[playerLane - 1];
 
   render(`
-    <h1>1日目 - 前検日・モーター抽選</h1>
+    <h1>第${state.meetNumber}節 1日目 - 前検日・モーター抽選</h1>
     <div class="panel">
       <p>開催会場：<strong>${venue.name}</strong>（${venue.waterType}・${venue.windTendency}）</p>
       <p>あなたの艇番：${playerLane}号艇</p>
       <p>割り当てられたモーター：<strong>${gradeLabel(myMotor.grade)}</strong>（2連対率 ${(myMotor.niConsecutiveRate * 100).toFixed(1)}%）</p>
       <p>出足 ${myMotor.deashi} / 伸び足 ${myMotor.nobi} / 回り足 ${myMotor.mawari}</p>
       <button class="primary" id="to-sheet">出走表を確認する</button>
+      <button id="retire">引退を考える</button>
     </div>
   `);
   document.getElementById('to-sheet')!.addEventListener('click', () => renderStrategyChoice());
+  document.getElementById('retire')!.addEventListener('click', () => renderRetireConfirm(renderMeetDraw));
 }
 
 let strategy: { approach: Approach; stTarget: StTarget; tactic: FirstTurnTactic } = {
@@ -367,20 +409,31 @@ function checkTaxReport() {
 }
 
 function renderTaxReport(annualIncome: number, tax: number, afterTax: number) {
+  const racer = state.racer!;
+  const mustRetire = racer.age >= MANDATORY_RETIREMENT_AGE;
   render(`
     <h1>確定申告</h1>
     <div class="panel">
       <p>年間賞金：${annualIncome.toLocaleString()}円</p>
       <p>税額：${tax.toLocaleString()}円</p>
       <p>手取り：${afterTax.toLocaleString()}円</p>
+      <p>年齢：${racer.age}歳</p>
+      ${mustRetire ? '<p>今節の最終レースを引退試合として、現役生活を終えます。</p>' : ''}
       <button class="primary" id="tax-next">次へ</button>
     </div>
   `);
-  document.getElementById('tax-next')!.addEventListener('click', checkSuspension);
+  document.getElementById('tax-next')!.addEventListener('click', () => {
+    if (mustRetire) {
+      meet.isFinalMeet = true;
+    }
+    checkSuspension();
+  });
 }
 
 function checkSuspension() {
-  if (state.racer!.suspensionDaysLeft > 0) {
+  if (meet.isFinalMeet && meet.meetDay >= MEET_LENGTH) {
+    finishCareer('定年による引退');
+  } else if (!meet.isFinalMeet && state.racer!.suspensionDaysLeft > 0) {
     renderSuspension();
   } else if (meet.meetDay >= MEET_LENGTH) {
     renderMeetSummary();
@@ -410,9 +463,52 @@ function renderOffPeriod() {
     <div class="panel">
       <p>次の開催まであと${OFF_PERIOD_DAYS}日</p>
       <button class="primary" id="off-next">次の節へ</button>
+      <button id="retire">引退を考える</button>
     </div>
   `);
   document.getElementById('off-next')!.addEventListener('click', () => renderPreRaceDay(meet.venue));
+  document.getElementById('retire')!.addEventListener('click', () => renderRetireConfirm(renderOffPeriod));
+}
+
+function renderRetireConfirm(returnToPreviousScreen: () => void) {
+  const racer = state.racer!;
+  render(`
+    <h1>引退を考える</h1>
+    <div class="panel">
+      <p>本当に引退しますか？</p>
+      <p>今の通算成績：${racer.class}級・通算${racer.careerStarts}走・通算賞金${racer.totalPrizeMoney.toLocaleString()}円</p>
+      <button class="primary" id="retire-confirm">引退する</button>
+      <button id="retire-cancel">まだ続ける</button>
+    </div>
+  `);
+  document.getElementById('retire-confirm')!.addEventListener('click', () => finishCareer('任意引退'));
+  document.getElementById('retire-cancel')!.addEventListener('click', returnToPreviousScreen);
+}
+
+function finishCareer(reason: string) {
+  const racer = state.racer!;
+  racer.retired = true;
+  racer.retiredReason = reason;
+  renderEnding(decideEnding(racer), racer);
+}
+
+function renderEnding(ending: ReturnType<typeof decideEnding>, racer: Racer) {
+  render(`
+    <h1>${ending.title}</h1>
+    <div class="panel">
+      <h2>最終成績</h2>
+      <p>級：${racer.class}級</p>
+      <p>通算勝点：${racer.careerPoints}点</p>
+      <p>通算賞金：${racer.totalPrizeMoney.toLocaleString()}円</p>
+      <p>通算走数：${racer.careerStarts}走</p>
+      <p>事故率：${(racer.careerAccidentRate * 100).toFixed(2)}%</p>
+      <p>フライング回数：${racer.flyingCount}回</p>
+      <p>年齢：${racer.age}歳</p>
+      ${ending.comment ? `<p>${ending.comment}</p>` : ''}
+    </div>
+    <button class="primary" id="retry">もう一度、養成所から始める</button>
+  `);
+  document.getElementById('retry')!.addEventListener('click', restartCareer);
 }
 
 function renderSuspension() {
@@ -441,11 +537,16 @@ function renderGameOver(reason: string, log: string[] = []) {
     </div>
     <button class="primary" id="retry">もう一度、養成所から始める</button>
   `);
-  document.getElementById('retry')!.addEventListener('click', () => {
-    state.racer = null;
-    state.month = 1;
-    renderCharacterCreation();
-  });
+  document.getElementById('retry')!.addEventListener('click', restartCareer);
+}
+
+function restartCareer() {
+  state.racer = null;
+  state.month = 1;
+  state.meetNumber = 0;
+  state.pendingEvent = null;
+  strategy = { approach: 'wakunari', stTarget: 'hyojun', tactic: 'nige' };
+  renderCharacterCreation();
 }
 
 renderCharacterCreation();

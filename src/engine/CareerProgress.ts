@@ -59,5 +59,6 @@ export function settleTax(racer: Racer) {
   const tax = calcProgressiveTax(annualIncome);
   racer.totalPrizeMoney -= tax;
   racer.annualPrizeMoney = 0;
+  racer.age += 1;
   return { annualIncome, tax, afterTax: annualIncome - tax };
 }

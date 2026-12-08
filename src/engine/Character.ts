@@ -6,6 +6,12 @@ const BRANCHES = [
   '香川', '岡山', '広島', '山口', '福岡', '佐賀', '長崎', '沖縄'
 ];
 
+const RIVAL_NAMES = ['黒崎 蓮', '霧島 蒼', '高瀬 凪', '白石 湊', '神谷 翼', '朝倉 澪'];
+
+export function pickRivalName(): string {
+  return RIVAL_NAMES[Math.floor(Math.random() * RIVAL_NAMES.length)];
+}
+
 export function createRacer(name: string, age: number, gender: Gender, branch: string): Racer {
   const minWeight = gender === 'male' ? 52.0 : 47.0;
   return {
@@ -21,6 +27,8 @@ export function createRacer(name: string, age: number, gender: Gender, branch: s
     stamina: 70,
     mental: 50,
     stress: 10,
+    rivalBond: 50,
+    rivalName: pickRivalName(),
     disciplineRisk: 0,
     playstyle: 'normal',
     class: 'B2',

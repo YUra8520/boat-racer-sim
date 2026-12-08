@@ -1,5 +1,6 @@
 import type { Racer, RaceEntry, Venue, Approach, StTarget, FirstTurnTactic, Gender, Motor } from './types';
 import { drawMotorsForRace } from './MotorLottery';
+import { pickRivalName } from './Character';
 import venuesData from '../data/venues.json';
 
 const VENUES = (venuesData as { venues: Venue[] }).venues;
@@ -25,6 +26,8 @@ export function npcRacer(index: number): Racer {
     stamina: 60 + Math.random() * 30,
     mental: 40 + Math.random() * 40,
     stress: 10,
+    rivalBond: 50,
+    rivalName: pickRivalName(),
     disciplineRisk: 0,
     playstyle: 'normal',
     class: 'B1',

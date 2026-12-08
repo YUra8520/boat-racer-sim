@@ -179,6 +179,160 @@
         { "id": "convert", "text": "イン屋（前づけ主体の戦法）へ転向する", "effects": { "playstyle": "inya" } },
         { "id": "stay", "text": "まだこれまでの戦法を貫く", "effects": {} }
       ]
+    },
+    {
+      "id": "pro_pit_conflict",
+      "phase": "pro",
+      "monthRange": [],
+      "probability": 0.09,
+      "title": "ピットでの衝突",
+      "description": "整備場所の使い方をめぐり、ライバルの{rivalName}と口論になった。",
+      "choices": [
+        {
+          "id": "choice_1",
+          "text": "相手の事情を聞く",
+          "effects": {
+            "rivalBond": 8,
+            "stress": -4
+          }
+        },
+        {
+          "id": "choice_2",
+          "text": "自分のやり方を押し通す",
+          "effects": {
+            "rivalBond": -10,
+            "mental": 2
+          }
+        }
+      ]
+    },
+    {
+      "id": "pro_reconciliation",
+      "phase": "pro",
+      "monthRange": [],
+      "probability": 0.09,
+      "title": "前節のわだかまり",
+      "description": "ライバルの{rivalName}が、前節で言い過ぎたことを謝りに来た。",
+      "choices": [
+        {
+          "id": "choice_1",
+          "text": "こちらも謝る",
+          "effects": {
+            "rivalBond": 14,
+            "stress": -5
+          }
+        },
+        {
+          "id": "choice_2",
+          "text": "返事をせず作業に戻る",
+          "effects": {
+            "rivalBond": -6
+          }
+        }
+      ]
+    },
+    {
+      "id": "pro_senior_invitation",
+      "phase": "pro",
+      "monthRange": [],
+      "probability": 0.09,
+      "title": "先輩からの誘い",
+      "description": "先輩から、ライバルの{rivalName}も参加する整備の勉強会に誘われた。",
+      "choices": [
+        {
+          "id": "choice_1",
+          "text": "二人と整備を学ぶ",
+          "effects": {
+            "rivalBond": 7,
+            "technique": 3
+          }
+        },
+        {
+          "id": "choice_2",
+          "text": "一人で水面を観察する",
+          "effects": {
+            "technique": 1,
+            "mental": 2
+          }
+        }
+      ]
+    },
+    {
+      "id": "pro_slump_advice",
+      "phase": "pro",
+      "monthRange": [],
+      "probability": 0.09,
+      "title": "スランプの相談",
+      "description": "ターンに迷いがある。ライバルの{rivalName}なら、自分の走りを間近で見ている。",
+      "choices": [
+        {
+          "id": "choice_1",
+          "text": "率直な意見を聞く",
+          "effects": {
+            "rivalBond": 10,
+            "technique": 2,
+            "stress": -6
+          }
+        },
+        {
+          "id": "choice_2",
+          "text": "自分の走りを振り返る",
+          "effects": {
+            "mental": 3
+          }
+        }
+      ]
+    },
+    {
+      "id": "pro_motor_note",
+      "phase": "pro",
+      "monthRange": [],
+      "probability": 0.09,
+      "title": "モーターの癖",
+      "description": "ライバルの{rivalName}が、抽選で引いたモーターの癖を教えてくれた。",
+      "choices": [
+        {
+          "id": "choice_1",
+          "text": "お礼に自分の整備ノートを見せる",
+          "effects": {
+            "rivalBond": 9,
+            "technique": 2
+          }
+        },
+        {
+          "id": "choice_2",
+          "text": "助言を聞き流す",
+          "effects": {
+            "rivalBond": -7
+          }
+        }
+      ]
+    },
+    {
+      "id": "pro_interview",
+      "phase": "pro",
+      "monthRange": [],
+      "probability": 0.09,
+      "title": "取材での一言",
+      "description": "記者から、ライバルの{rivalName}の走りをどう見ているか聞かれた。",
+      "choices": [
+        {
+          "id": "choice_1",
+          "text": "相手の強みを語る",
+          "effects": {
+            "rivalBond": 8,
+            "mental": 2
+          }
+        },
+        {
+          "id": "choice_2",
+          "text": "次は必ず自分が勝つと宣言する",
+          "effects": {
+            "rivalBond": -9,
+            "mental": 3
+          }
+        }
+      ]
     }
   ]
 }
