@@ -12,6 +12,32 @@ export function pickRivalName(): string {
   return RIVAL_NAMES[Math.floor(Math.random() * RIVAL_NAMES.length)];
 }
 
+const NPC_NAMES_MALE = [
+  '鷹野 迅', '早瀬 旭', '桐生 拓海', '不知火 蒼真', '荒木 陣',
+  '水嶋 颯', '轟 健太郎', '風間 悠人', '獅子倉 豪', '潮 直樹',
+  '天童 一馬', '速水 蓮司', '雷電 剛', '栄螺 誠', '疾風 俊介',
+  '鯨岡 大地', '飛龍 航', '波多野 翔太', '鋼田 力', '夜叉神 蓮'
+];
+
+const NPC_NAMES_FEMALE = [
+  '美波 凛', '氷室 彩乃', '夕凪 さくら', '朝霧 結衣', '流星 芽依',
+  '蒼井 美月', '花菱 詩織', '潮見 真由', '雫石 瑞希', '桜庭 奈緒',
+  '風早 優奈', '白鷺 千尋', '水無月 葵', '星野 陽菜', '霜月 莉子',
+  '綾瀬 可憐', '銀杏 麻衣', '虹川 美桜', '雪代 乃愛', '藤堂 日和'
+];
+
+export function pickNpcName(gender: Gender, excluded: Set<string>): string {
+  const pool = gender === 'male' ? NPC_NAMES_MALE : NPC_NAMES_FEMALE;
+  const available = pool.filter((name) => !excluded.has(name));
+  if (available.length > 0) {
+    return available[Math.floor(Math.random() * available.length)];
+  }
+
+  let index = 1;
+  while (excluded.has(`NPC選手${index}`)) index++;
+  return `NPC選手${index}`;
+}
+
 export function createRacer(name: string, age: number, gender: Gender, branch: string): Racer {
   const minWeight = gender === 'male' ? 52.0 : 47.0;
   return {

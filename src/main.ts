@@ -219,11 +219,15 @@ function renderPreRaceDay(previousVenue?: Venue) {
   const venue = pickRandomVenue(previousVenue);
   const playerLane = 1 + Math.floor(Math.random() * 6);
   const motors = drawMotorsForRace();
+  const excludedNames = new Set<string>();
   meet = {
     grade, venue, motors, playerLane,
-    racers: motors.map((_, index) => index + 1 === playerLane
-      ? racer
-      : npcRacer(index + 1, isWomenOnly ? 'female' : undefined)),
+    racers: motors.map((_, index) => {
+      if (index + 1 === playerLane) return racer;
+      const npc = npcRacer(index + 1, isWomenOnly ? 'female' : undefined, excludedNames);
+      excludedNames.add(npc.name);
+      return npc;
+    }),
     meetDay: 1, meetPoints: 0, meetPrizeTotal: 0, sponsorIncome: 0, isWomenOnly, isFinalMeet: false
   };
   if (event) {

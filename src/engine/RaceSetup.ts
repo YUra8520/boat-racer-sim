@@ -1,6 +1,6 @@
 import type { Racer, RaceEntry, Venue, Approach, StTarget, FirstTurnTactic, Gender, Motor } from './types';
 import { drawMotorsForRace } from './MotorLottery';
-import { pickRivalName } from './Character';
+import { pickNpcName, pickRivalName } from './Character';
 import venuesData from '../data/venues.json';
 
 const VENUES = (venuesData as { venues: Venue[] }).venues;
@@ -10,10 +10,10 @@ export function pickRandomVenue(previousVenue?: Venue): Venue {
   return venues[Math.floor(Math.random() * venues.length)];
 }
 
-export function npcRacer(index: number, gender: Gender = Math.random() < 0.15 ? 'female' : 'male'): Racer {
+export function npcRacer(_index: number, gender: Gender = Math.random() < 0.15 ? 'female' : 'male', excludedNames?: Set<string>): Racer {
   const minWeight = gender === 'male' ? 52.0 : 47.0;
   return {
-    name: `NPC選手${index}`,
+    name: pickNpcName(gender, excludedNames ?? new Set<string>()),
     age: 20 + Math.floor(Math.random() * 30),
     gender,
     branch: '他支部',
