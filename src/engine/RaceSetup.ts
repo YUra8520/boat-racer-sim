@@ -10,8 +10,7 @@ export function pickRandomVenue(previousVenue?: Venue): Venue {
   return venues[Math.floor(Math.random() * venues.length)];
 }
 
-export function npcRacer(index: number): Racer {
-  const gender: Gender = Math.random() < 0.15 ? 'female' : 'male';
+export function npcRacer(index: number, gender: Gender = Math.random() < 0.15 ? 'female' : 'male'): Racer {
   const minWeight = gender === 'male' ? 52.0 : 47.0;
   return {
     name: `NPC選手${index}`,
@@ -39,6 +38,8 @@ export function npcRacer(index: number): Racer {
     annualPrizeMoney: 0,
     flyingCount: 0,
     suspensionDaysLeft: 0,
+    maternityLeaveTaken: 0,
+    leaveDaysLeft: 0,
     retired: false
   };
 }

@@ -40,6 +40,8 @@ export function createRacer(name: string, age: number, gender: Gender, branch: s
     annualPrizeMoney: 0,
     flyingCount: 0,
     suspensionDaysLeft: 0,
+    maternityLeaveTaken: 0,
+    leaveDaysLeft: 0,
     retired: false
   };
 }

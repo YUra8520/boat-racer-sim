@@ -18,6 +18,15 @@ h1 { font-size: 22px; border-bottom: 2px solid #e8c21a; padding-bottom: 8px; mar
 h2 { font-size: 18px; color: #e8c21a; }
 .class-promotion { color: #83d99a; }
 .class-demotion { color: #ff9894; }
+.meet-badge {
+  display: inline-block;
+  padding: 2px 8px;
+  border: 1px solid #e8c21a;
+  border-radius: 4px;
+  color: #e8c21a;
+  font-size: 13px;
+  vertical-align: middle;
+}
 
 .panel {
   background: #121821;

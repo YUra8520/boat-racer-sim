@@ -157,6 +157,33 @@
       ]
     },
     {
+      "id": "pro_maternity_leave",
+      "phase": "pro",
+      "monthRange": [],
+      "probability": 0.08,
+      "requiresGender": "female",
+      "triggerCondition": "age >= 26;age <= 35;maternityLeaveTaken == 0",
+      "title": "産休・育休を取るか",
+      "description": "出産・育児のために、しばらくレースを休みますか？ この選択はゲーム中に一度だけ表示されます。休業日数や復帰時の能力変化はゲーム上の演出です。",
+      "choices": [
+        {
+          "id": "take_leave",
+          "text": "産休・育休を取る",
+          "effects": {
+            "maternityLeaveTaken": 1,
+            "leaveDaysLeft": 180
+          }
+        },
+        {
+          "id": "decline_leave",
+          "text": "今回は見送る",
+          "effects": {
+            "maternityLeaveTaken": 1
+          }
+        }
+      ]
+    },
+    {
       "id": "pro_first_motor_lottery_flavor",
       "phase": "pro",
       "monthRange": [1, 12],

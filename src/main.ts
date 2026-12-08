@@ -182,6 +182,7 @@ interface Meet {
   meetDay: number;
   meetPoints: number;
   meetPrizeTotal: number;
+  isWomenOnly: boolean;
   isFinalMeet: boolean;
   bestFinish?: number;
 }
@@ -190,15 +191,22 @@ let meet: Meet;
 
 function renderPreRaceDay(previousVenue?: Venue) {
   const racer = state.racer!;
+  if (racer.leaveDaysLeft > 0) {
+    renderMaternityLeave();
+    return;
+  }
   state.meetNumber += 1;
   const event = pickEventForTurn('pro', state.meetNumber, racer);
+  const isWomenOnly = racer.gender === 'female' && Math.random() < 0.15;
   const venue = pickRandomVenue(previousVenue);
   const playerLane = 1 + Math.floor(Math.random() * 6);
   const motors = drawMotorsForRace();
   meet = {
     venue, motors, playerLane,
-    racers: motors.map((_, index) => index + 1 === playerLane ? racer : npcRacer(index + 1)),
-    meetDay: 1, meetPoints: 0, meetPrizeTotal: 0, isFinalMeet: false
+    racers: motors.map((_, index) => index + 1 === playerLane
+      ? racer
+      : npcRacer(index + 1, isWomenOnly ? 'female' : undefined)),
+    meetDay: 1, meetPoints: 0, meetPrizeTotal: 0, isWomenOnly, isFinalMeet: false
   };
   if (event) {
     renderProEvent(event, racer);
@@ -207,9 +215,13 @@ function renderPreRaceDay(previousVenue?: Venue) {
   }
 }
 
+function womenOnlyBadge() {
+  return meet.isWomenOnly ? ' <span class="meet-badge">女子限定戦</span>' : '';
+}
+
 function renderProEvent(event: EventDef, racer: Racer) {
   render(`
-    <h1>第${state.meetNumber}節 - 前検日</h1>
+    <h1>第${state.meetNumber}節 - 前検日${womenOnlyBadge()}</h1>
     <div class="panel">
       <h2>${event.title}</h2>
       <p>${event.description.replaceAll('{rivalName}', racer.rivalName)}</p>
@@ -224,6 +236,8 @@ function renderProEvent(event: EventDef, racer: Racer) {
       const outcome = applyChoice(racer, event.choices[Number(button.dataset.choice)]);
       if (outcome.gameOver) {
         renderGameOver(outcome.reason ?? '現役続行不能', outcome.log);
+      } else if (racer.leaveDaysLeft > 0) {
+        checkSuspension();
       } else {
         renderMeetDraw();
       }
@@ -237,7 +251,7 @@ function renderMeetDraw() {
   const myMotor = motors[playerLane - 1];
 
   render(`
-    <h1>第${state.meetNumber}節 1日目 - 前検日・モーター抽選</h1>
+    <h1>第${state.meetNumber}節 1日目 - 前検日・モーター抽選${womenOnlyBadge()}</h1>
     <div class="panel">
       <p>開催会場：<strong>${venue.name}</strong>（${venue.waterType}・${venue.windTendency}）</p>
       <p>あなたの艇番：${playerLane}号艇</p>
@@ -266,7 +280,7 @@ function renderRaceDayIntro() {
 function renderStrategyChoice(dayIntro = '') {
   const { venue, playerLane } = meet;
   render(`
-    <h1>出走表・作戦選択</h1>
+    <h1>出走表・作戦選択${womenOnlyBadge()}</h1>
     <div class="panel">
       ${dayIntro}
       <p>会場：${venue.name}　1コース基本勝率 ${(venue.course1WinRate * 100).toFixed(0)}%　荒れやすさ ${venue.roughness}/5</p>
@@ -435,6 +449,8 @@ function checkSuspension() {
     finishCareer('定年による引退');
   } else if (!meet.isFinalMeet && state.racer!.suspensionDaysLeft > 0) {
     renderSuspension();
+  } else if (state.racer!.leaveDaysLeft > 0) {
+    renderMaternityLeave();
   } else if (meet.meetDay >= MEET_LENGTH) {
     renderMeetSummary();
   } else {
@@ -522,6 +538,24 @@ function renderSuspension() {
     if (racer.suspensionDaysLeft > 0) {
       renderSuspension();
     } else {
+      renderPreRaceDay(meet.venue);
+    }
+  });
+}
+
+function renderMaternityLeave() {
+  const racer = state.racer!;
+  render(`
+    <h1>出産・育児中：残り${racer.leaveDaysLeft}日</h1>
+    <button class="primary" id="leave-next">7日進める</button>
+  `);
+  document.getElementById('leave-next')!.addEventListener('click', () => {
+    racer.leaveDaysLeft = Math.max(0, racer.leaveDaysLeft - 7);
+    if (racer.leaveDaysLeft > 0) {
+      renderMaternityLeave();
+    } else {
+      racer.stamina = Math.max(0, racer.stamina - 10);
+      racer.mental = Math.min(100, racer.mental + 15);
       renderPreRaceDay(meet.venue);
     }
   });

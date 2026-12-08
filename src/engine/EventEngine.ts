@@ -10,6 +10,10 @@ export interface ResolvedOutcome {
 }
 
 function evalTrigger(condition: string, racer: Racer): boolean {
+  return condition.split(';').every((part) => evalComparison(part.trim(), racer));
+}
+
+function evalComparison(condition: string, racer: Racer): boolean {
   // 対応する単純な式のみ: "stress >= 90", "age >= 45"
   const m = condition.match(/^(\w+)\s*(>=|<=|>|<|==)\s*(-?\d+(\.\d+)?)$/);
   if (!m) return false;
