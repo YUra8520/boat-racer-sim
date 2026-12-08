@@ -212,7 +212,9 @@ function renderPreRaceDay(previousVenue?: Venue) {
   }
   state.meetNumber += 1;
   const grade = pickMeetGrade(racer.class);
-  const event = grade === 'general' ? pickEventForTurn('pro', state.meetNumber, racer) : null;
+  const event = grade === 'general'
+    ? (pickEventForTurn('veteran', state.meetNumber, racer) ?? pickEventForTurn('pro', state.meetNumber, racer))
+    : null;
   const isWomenOnly = grade === 'general' && racer.gender === 'female' && Math.random() < 0.15;
   const venue = pickRandomVenue(previousVenue);
   const playerLane = 1 + Math.floor(Math.random() * 6);
@@ -564,6 +566,7 @@ function renderEnding(ending: ReturnType<typeof decideEnding>, racer: Racer) {
       <p>フライング回数：${racer.flyingCount}回</p>
       <p>年齢：${racer.age}歳</p>
       ${ending.comment ? `<p>${ending.comment}</p>` : ''}
+      ${ending.legacyComment ? `<p>${ending.legacyComment}</p>` : ''}
     </div>
     <button class="primary" id="retry">もう一度、養成所から始める</button>
   `);

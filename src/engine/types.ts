@@ -27,6 +27,9 @@ export interface Racer {
   flyingCount: number;
   suspensionDaysLeft: number;
   injuryDaysLeft: number;
+  menteeBond: number;
+  menteeStarted: number;
+  menteeGraduated: number;
   maternityLeaveTaken: number;
   leaveDaysLeft: number;
   retired: boolean;

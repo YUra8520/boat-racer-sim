@@ -360,6 +360,79 @@
           }
         }
       ]
+    },
+    {
+      "id": "veteran_mentor_request",
+      "phase": "veteran",
+      "monthRange": [],
+      "triggerCondition": "age >= 35; menteeStarted == 0",
+      "probability": 1.0,
+      "title": "後輩指導の依頼",
+      "description": "後輩の走りを見て、指導してほしいと頼まれた。",
+      "choices": [
+        {
+          "id": "choice_1",
+          "text": "引き受ける",
+          "effects": {
+            "menteeStarted": 1,
+            "menteeBond": 10,
+            "mental": 3
+          }
+        },
+        {
+          "id": "choice_2",
+          "text": "断る",
+          "effects": {
+            "menteeStarted": 1,
+            "mental": -2
+          }
+        }
+      ]
+    },
+    {
+      "id": "veteran_mentor_bonding",
+      "phase": "veteran",
+      "monthRange": [],
+      "triggerCondition": "menteeStarted == 1; menteeBond < 70",
+      "probability": 0.12,
+      "title": "後輩指導",
+      "description": "後輩がターンの悩みを相談しに来た。",
+      "choices": [
+        {
+          "id": "choice_1",
+          "text": "じっくり向き合う",
+          "effects": {
+            "menteeBond": 8,
+            "stress": 3
+          }
+        },
+        {
+          "id": "choice_2",
+          "text": "最低限に留める",
+          "effects": {
+            "menteeBond": 2
+          }
+        }
+      ]
+    },
+    {
+      "id": "veteran_mentor_graduation",
+      "phase": "veteran",
+      "monthRange": [],
+      "triggerCondition": "menteeBond >= 70; menteeGraduated == 0",
+      "probability": 1.0,
+      "title": "後輩の卒業",
+      "description": "指導してきた後輩が、一人前のレーサーとして自分の走りをつかんだ。",
+      "choices": [
+        {
+          "id": "choice_1",
+          "text": "後輩を送り出す",
+          "effects": {
+            "menteeGraduated": 1,
+            "mental": 5
+          }
+        }
+      ]
     }
   ]
 }

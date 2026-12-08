@@ -38,8 +38,8 @@ export function pickEventForTurn(
 ): EventDef | null {
   const candidates = ALL_EVENTS.filter((e) => {
     if (e.phase !== phase) return false;
-    // プロ編の空配列は全節を対象にする。
-    if (!e.monthRange.includes(month) && !(e.phase === 'pro' && e.monthRange.length === 0)) return false;
+    // プロ編とベテラン編の空配列は全節を対象にする。
+    if (!e.monthRange.includes(month) && !(phase !== 'training' && e.monthRange.length === 0)) return false;
     if (e.requiresGender && e.requiresGender !== racer.gender) return false;
     if (e.requiresFlag && !(racer as unknown as Record<string, number>)[e.requiresFlag]) return false;
     if (e.triggerCondition) return evalTrigger(e.triggerCondition, racer);
@@ -109,7 +109,7 @@ export function applyChoice(racer: Racer, choice: EventChoice): ResolvedOutcome 
 }
 
 function clampStat(key: string, value: number): number {
-  if (['technique', 'turnPower', 'stPower', 'stamina', 'mental', 'stress', 'rivalBond'].includes(key)) {
+  if (['technique', 'turnPower', 'stPower', 'stamina', 'mental', 'stress', 'rivalBond', 'menteeBond'].includes(key)) {
     return Math.max(0, Math.min(100, value));
   }
   if (key === 'weight') {

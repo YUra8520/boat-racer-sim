@@ -31,5 +31,12 @@ export function decideEnding(racer: Racer) {
   } else if (racer.rivalBond <= 30) {
     comment = `ライバルの${racer.rivalName}とは、最後まで分かり合えなかった`;
   }
-  return { key, title, comment };
+
+  let legacyComment = '';
+  if (racer.menteeGraduated === 1) {
+    legacyComment = '育てた後輩は一人前のレーサーとなった。引退後は指導者としての第二の人生が待っている';
+  } else if (racer.menteeBond >= 30) {
+    legacyComment = '指導していた後輩は、まだ道半ばだった';
+  }
+  return { key, title, comment, legacyComment };
 }
