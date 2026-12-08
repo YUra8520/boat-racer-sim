@@ -1,14 +1,15 @@
-import type { Racer, RaceEntry, Venue, Approach, StTarget, FirstTurnTactic, Gender } from './types';
+import type { Racer, RaceEntry, Venue, Approach, StTarget, FirstTurnTactic, Gender, Motor } from './types';
 import { drawMotorsForRace } from './MotorLottery';
 import venuesData from '../data/venues.json';
 
 const VENUES = (venuesData as { venues: Venue[] }).venues;
 
-export function pickRandomVenue(): Venue {
-  return VENUES[Math.floor(Math.random() * VENUES.length)];
+export function pickRandomVenue(previousVenue?: Venue): Venue {
+  const venues = VENUES.filter((venue) => venue !== previousVenue);
+  return venues[Math.floor(Math.random() * venues.length)];
 }
 
-function npcRacer(index: number): Racer {
+export function npcRacer(index: number): Racer {
   const gender: Gender = Math.random() < 0.15 ? 'female' : 'male';
   const minWeight = gender === 'male' ? 52.0 : 47.0;
   return {
@@ -32,6 +33,7 @@ function npcRacer(index: number): Racer {
     careerAccidents: 0,
     careerAccidentRate: Math.random() * 0.5,
     totalPrizeMoney: 0,
+    annualPrizeMoney: 0,
     flyingCount: 0,
     suspensionDaysLeft: 0,
     retired: false
@@ -45,14 +47,15 @@ export function buildRaceEntries(
   playerLane: number,
   playerApproach: Approach,
   playerStTarget: StTarget,
-  playerTactic: FirstTurnTactic
+  playerTactic: FirstTurnTactic,
+  motors: Motor[] = drawMotorsForRace(),
+  racers?: Racer[]
 ): RaceEntry[] {
-  const motors = drawMotorsForRace();
   const entries: RaceEntry[] = [];
 
   for (let lane = 1; lane <= 6; lane++) {
     const isPlayer = lane === playerLane;
-    const racer = isPlayer ? player : npcRacer(lane);
+    const racer = isPlayer ? player : (racers?.[lane - 1] ?? npcRacer(lane));
     entries.push({
       lane,
       racer,

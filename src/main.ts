@@ -1,12 +1,13 @@
 import './styles/main.css';
-import type { Racer, Gender, EventDef, Approach, StTarget, FirstTurnTactic, Venue } from './engine/types';
+import type { Racer, Gender, EventDef, Approach, StTarget, FirstTurnTactic, Venue, Motor } from './engine/types';
 import { createRacer, branchList, genderTraits } from './engine/Character';
 import { runMonth, applyCommand, type TrainingCommand } from './engine/Training';
 import { applyChoice } from './engine/EventEngine';
 import { drawMotorsForRace, gradeLabel } from './engine/MotorLottery';
-import { pickRandomVenue, buildRaceEntries } from './engine/RaceSetup';
+import { pickRandomVenue, buildRaceEntries, npcRacer } from './engine/RaceSetup';
 import { generateWeather, resolveRace } from './engine/RaceCalc';
 import { calcRacePrize } from './engine/Finance';
+import { applyRaceResultToCareer, raceFinishPoints, reviewClass, settleTax } from './engine/CareerProgress';
 import { LANE_COLORS } from './ui/laneColors';
 
 const app = document.getElementById('app')!;
@@ -167,24 +168,39 @@ function renderGraduation() {
   document.getElementById('debut')!.addEventListener('click', () => renderPreRaceDay());
 }
 
-interface ProFlow {
+// 開催日数と休養日数はゲームバランス上の近似値。
+const MEET_LENGTH = 5;
+const OFF_PERIOD_DAYS = 10;
+
+interface Meet {
   venue: Venue;
+  motors: Motor[];
+  racers: Racer[];
   playerLane: number;
+  meetDay: number;
+  meetPoints: number;
+  meetPrizeTotal: number;
+  bestFinish?: number;
 }
 
-const proFlow: ProFlow = { venue: pickRandomVenue(), playerLane: 1 };
+let meet: Meet;
 
-function renderPreRaceDay() {
-  proFlow.venue = pickRandomVenue();
-  proFlow.playerLane = 1 + Math.floor(Math.random() * 6);
+function renderPreRaceDay(previousVenue?: Venue) {
+  const venue = pickRandomVenue(previousVenue);
+  const playerLane = 1 + Math.floor(Math.random() * 6);
   const motors = drawMotorsForRace();
-  const myMotor = motors[proFlow.playerLane - 1];
+  meet = {
+    venue, motors, playerLane,
+    racers: motors.map((_, index) => index + 1 === playerLane ? state.racer! : npcRacer(index + 1)),
+    meetDay: 1, meetPoints: 0, meetPrizeTotal: 0
+  };
+  const myMotor = motors[playerLane - 1];
 
   render(`
-    <h1>前検日 - モーター抽選</h1>
+    <h1>1日目 - 前検日・モーター抽選</h1>
     <div class="panel">
-      <p>開催会場：<strong>${proFlow.venue.name}</strong>（${proFlow.venue.waterType}・${proFlow.venue.windTendency}）</p>
-      <p>あなたの艇番：${proFlow.playerLane}号艇</p>
+      <p>開催会場：<strong>${venue.name}</strong>（${venue.waterType}・${venue.windTendency}）</p>
+      <p>あなたの艇番：${playerLane}号艇</p>
       <p>割り当てられたモーター：<strong>${gradeLabel(myMotor.grade)}</strong>（2連対率 ${(myMotor.niConsecutiveRate * 100).toFixed(1)}%）</p>
       <p>出足 ${myMotor.deashi} / 伸び足 ${myMotor.nobi} / 回り足 ${myMotor.mawari}</p>
       <button class="primary" id="to-sheet">出走表を確認する</button>
@@ -197,13 +213,22 @@ let strategy: { approach: Approach; stTarget: StTarget; tactic: FirstTurnTactic 
   approach: 'wakunari', stTarget: 'hyojun', tactic: 'nige'
 };
 
-function renderStrategyChoice() {
-  const venue = proFlow.venue;
+function renderRaceDayIntro() {
+  const motor = meet.motors[meet.playerLane - 1];
+  renderStrategyChoice(`
+    <p>${meet.meetDay}日目${meet.meetDay === MEET_LENGTH ? '（開催最終日）' : ''}</p>
+    <p>モーター：<strong>${gradeLabel(motor.grade)}</strong>（2連対率 ${(motor.niConsecutiveRate * 100).toFixed(1)}%）</p>
+  `);
+}
+
+function renderStrategyChoice(dayIntro = '') {
+  const { venue, playerLane } = meet;
   render(`
     <h1>出走表・作戦選択</h1>
     <div class="panel">
+      ${dayIntro}
       <p>会場：${venue.name}　1コース基本勝率 ${(venue.course1WinRate * 100).toFixed(0)}%　荒れやすさ ${venue.roughness}/5</p>
-      <p>あなたの艇番：${proFlow.playerLane}号艇</p>
+      <p>あなたの艇番：${playerLane}号艇</p>
     </div>
     <div class="panel">
       <h2>進入意欲</h2>
@@ -254,9 +279,10 @@ function highlight(el: Element) {
 }
 
 function runRace() {
-  const venue = proFlow.venue;
+  const racer = state.racer!;
+  const { venue, playerLane, motors, racers } = meet;
   const weather = generateWeather(venue);
-  const entries = buildRaceEntries(state.racer!, proFlow.playerLane, strategy.approach, strategy.stTarget, strategy.tactic);
+  const entries = buildRaceEntries(racer, playerLane, strategy.approach, strategy.stTarget, strategy.tactic, motors, racers);
   const result = resolveRace(venue, weather, entries);
 
   const sheetRows = result.entries
@@ -277,10 +303,12 @@ function runRace() {
 
   const player = result.entries.find((e) => e.racer === state.racer)!;
   const prize = calcRacePrize(player.finishOrder ?? 6, player.disqualified);
-  if (!player.disqualified) {
-    state.racer!.totalPrizeMoney += prize.total;
+  const suspensionDays = applyRaceResultToCareer(racer, player, prize);
+  meet.meetPoints += raceFinishPoints(player);
+  meet.meetPrizeTotal += prize.total;
+  if (!player.disqualified && player.finishOrder !== undefined) {
+    meet.bestFinish = Math.min(meet.bestFinish ?? player.finishOrder, player.finishOrder);
   }
-  state.racer!.careerStarts += 1;
 
   render(`
     <h1>${venue.name} - レース結果</h1>
@@ -298,12 +326,109 @@ function runRace() {
       <h2>収支</h2>
       <p>着順：${player.disqualified ? (player.capsized ? '転覆・失格' : 'フライング・失格') : player.finishOrder + '着'}</p>
       <p>賞金：${prize.prize.toLocaleString()}円　完走手当：${prize.allowance.toLocaleString()}円　合計：${prize.total.toLocaleString()}円</p>
-      <p>生涯獲得賞金：${state.racer!.totalPrizeMoney.toLocaleString()}円</p>
+      <p>生涯獲得賞金：${racer.totalPrizeMoney.toLocaleString()}円</p>
+      ${suspensionDays > 0 ? `<p>フライング確定。謹慎${suspensionDays}日（累積${racer.flyingCount}回目）</p>` : ''}
     </div>
-    <button class="primary" id="next-race">次のレースへ（MVPはここまで）</button>
+    <button class="primary" id="next-race">次のレースへ</button>
   `);
 
-  document.getElementById('next-race')!.addEventListener('click', () => renderPreRaceDay());
+  document.getElementById('next-race')!.addEventListener('click', () => {
+    if (racer.careerStarts % 10 === 0) {
+      renderClassReview(reviewClass(racer));
+    } else {
+      checkTaxReport();
+    }
+  });
+}
+
+function renderClassReview({ oldClass, newClass, avgPoints, accidentRate, reason }: ReturnType<typeof reviewClass>) {
+  render(`
+    <h1>第${state.racer!.careerStarts / 10}回 級別審査</h1>
+    <div class="panel">
+      <p>平均得点：${avgPoints.toFixed(2)}点</p>
+      <p>事故率：${(accidentRate * 100).toFixed(2)}%</p>
+      <p>結果：${reason}（${oldClass} → ${newClass}）</p>
+      ${reason === '昇級' ? '<p class="class-promotion">おめでとうございます！</p>' : ''}
+      ${reason === '降級' ? '<p class="class-demotion">次の審査までに成績を立て直しましょう。</p>' : ''}
+      <button class="primary" id="review-next">次へ</button>
+    </div>
+  `);
+  document.getElementById('review-next')!.addEventListener('click', checkTaxReport);
+}
+
+function checkTaxReport() {
+  const racer = state.racer!;
+  if (racer.careerStarts % 12 === 0) {
+    const { annualIncome, tax, afterTax } = settleTax(racer);
+    renderTaxReport(annualIncome, tax, afterTax);
+  } else {
+    checkSuspension();
+  }
+}
+
+function renderTaxReport(annualIncome: number, tax: number, afterTax: number) {
+  render(`
+    <h1>確定申告</h1>
+    <div class="panel">
+      <p>年間賞金：${annualIncome.toLocaleString()}円</p>
+      <p>税額：${tax.toLocaleString()}円</p>
+      <p>手取り：${afterTax.toLocaleString()}円</p>
+      <button class="primary" id="tax-next">次へ</button>
+    </div>
+  `);
+  document.getElementById('tax-next')!.addEventListener('click', checkSuspension);
+}
+
+function checkSuspension() {
+  if (state.racer!.suspensionDaysLeft > 0) {
+    renderSuspension();
+  } else if (meet.meetDay >= MEET_LENGTH) {
+    renderMeetSummary();
+  } else {
+    meet.meetDay += 1;
+    renderRaceDayIntro();
+  }
+}
+
+function renderMeetSummary() {
+  render(`
+    <h1>節間成績</h1>
+    <div class="panel">
+      <h2>${meet.venue.name} 開催成績</h2>
+      <p>節間得点：${meet.meetPoints}点</p>
+      <p>節間獲得賞金：${meet.meetPrizeTotal.toLocaleString()}円</p>
+      <p>節間最高着順：${meet.bestFinish === undefined ? '記録なし' : `${meet.bestFinish}着`}</p>
+      <button class="primary" id="meet-next">次へ</button>
+    </div>
+  `);
+  document.getElementById('meet-next')!.addEventListener('click', renderOffPeriod);
+}
+
+function renderOffPeriod() {
+  render(`
+    <h1>オフ期間</h1>
+    <div class="panel">
+      <p>次の開催まであと${OFF_PERIOD_DAYS}日</p>
+      <button class="primary" id="off-next">次の節へ</button>
+    </div>
+  `);
+  document.getElementById('off-next')!.addEventListener('click', () => renderPreRaceDay(meet.venue));
+}
+
+function renderSuspension() {
+  const racer = state.racer!;
+  render(`
+    <h1>謹慎期間中：残り${racer.suspensionDaysLeft}日</h1>
+    <button class="primary" id="suspension-next">7日進める</button>
+  `);
+  document.getElementById('suspension-next')!.addEventListener('click', () => {
+    racer.suspensionDaysLeft = Math.max(0, racer.suspensionDaysLeft - 7);
+    if (racer.suspensionDaysLeft > 0) {
+      renderSuspension();
+    } else {
+      renderPreRaceDay(meet.venue);
+    }
+  });
 }
 
 function renderGameOver(reason: string, log: string[] = []) {

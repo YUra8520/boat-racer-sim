@@ -29,6 +29,7 @@ export function createRacer(name: string, age: number, gender: Gender, branch: s
     careerAccidents: 0,
     careerAccidentRate: 0,
     totalPrizeMoney: 0,
+    annualPrizeMoney: 0,
     flyingCount: 0,
     suspensionDaysLeft: 0,
     retired: false

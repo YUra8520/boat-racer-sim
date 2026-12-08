@@ -21,6 +21,7 @@ export interface Racer {
   careerAccidents: number;
   careerAccidentRate: number;
   totalPrizeMoney: number; // 円
+  annualPrizeMoney: number; // 申告前の年間賞金（円）
   flyingCount: number;
   suspensionDaysLeft: number;
   retired: boolean;
