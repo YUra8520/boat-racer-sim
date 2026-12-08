@@ -56,6 +56,16 @@ function renderCharacterCreation() {
       <button class="primary" id="start">養成所に入所する</button>
       <p id="age-error" role="alert"></p>
     </div>
+    <div class="panel">
+      <h2>このゲームについて</h2>
+      <p>ボートレーサーとして養成所に入所し、デビューから引退までの人生を駆け抜けるシミュレーションゲームです。</p>
+      <ul>
+        <li><strong>養成所編（12か月）</strong>：訓練コマンドを選んで技術・体力などを伸ばします。まれに選択肢のあるイベントが発生します。</li>
+        <li><strong>プロ編</strong>：節（5日間の開催）ごとにレースへ出走します。レース前に「進入意欲」「スタート目標」「1マーク戦法」の3つの作戦を選びます。</li>
+        <li>年齢・事故・成績によって引退や強制引退を迎え、通算成績に応じたエンディングが表示されます。</li>
+        <li>進行は自動で保存されます。ブラウザを閉じて同じURLを開き直すと、続きから再開できます。</li>
+      </ul>
+    </div>
   `);
 
   document.getElementById('start')!.addEventListener('click', () => {
