@@ -381,6 +381,9 @@ function runRace() {
   const player = result.entries.find((e) => e.racer === state.racer)!;
   const prize = calcRacePrize(player.finishOrder ?? 6, player.disqualified, meet.grade);
   const suspensionDays = applyRaceResultToCareer(racer, player, prize);
+  if (player.capsized === true && Math.random() < 0.20) {
+    racer.injuryDaysLeft = 90;
+  }
   meet.meetPoints += raceFinishPoints(player);
   meet.meetPrizeTotal += prize.total;
   if (!player.disqualified && player.finishOrder !== undefined) {
@@ -470,6 +473,8 @@ function checkSuspension() {
     finishCareer('定年による引退');
   } else if (!meet.isFinalMeet && state.racer!.suspensionDaysLeft > 0) {
     renderSuspension();
+  } else if (!meet.isFinalMeet && state.racer!.injuryDaysLeft > 0) {
+    renderInjury();
   } else if (state.racer!.leaveDaysLeft > 0) {
     renderMaternityLeave();
   } else if (meet.meetDay >= MEET_LENGTH) {
@@ -575,8 +580,28 @@ function renderSuspension() {
     racer.suspensionDaysLeft = Math.max(0, racer.suspensionDaysLeft - 7);
     if (racer.suspensionDaysLeft > 0) {
       renderSuspension();
+    } else if (racer.injuryDaysLeft > 0) {
+      checkSuspension();
     } else {
       renderPreRaceDay(meet.venue);
+    }
+  });
+}
+
+function renderInjury() {
+  const racer = state.racer!;
+  render(`
+    <h1>大怪我で長期離脱中：残り${racer.injuryDaysLeft}日</h1>
+    <button class="primary" id="injury-next">7日進める</button>
+  `);
+  document.getElementById('injury-next')!.addEventListener('click', () => {
+    racer.injuryDaysLeft = Math.max(0, racer.injuryDaysLeft - 7);
+    if (racer.injuryDaysLeft > 0) {
+      renderInjury();
+    } else {
+      racer.stamina = Math.max(0, racer.stamina - 15);
+      racer.technique = Math.max(0, racer.technique - 5);
+      checkSuspension();
     }
   });
 }

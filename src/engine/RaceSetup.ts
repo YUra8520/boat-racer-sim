@@ -38,6 +38,7 @@ export function npcRacer(index: number, gender: Gender = Math.random() < 0.15 ? 
     annualPrizeMoney: 0,
     flyingCount: 0,
     suspensionDaysLeft: 0,
+    injuryDaysLeft: 0,
     maternityLeaveTaken: 0,
     leaveDaysLeft: 0,
     retired: false

@@ -22,7 +22,7 @@ const RACER_NUMBERS = [
   'age', 'weight', 'minWeight', 'technique', 'turnPower', 'stPower', 'stamina',
   'mental', 'stress', 'rivalBond', 'disciplineRisk', 'careerStarts', 'careerPoints',
   'careerAccidents', 'careerAccidentRate', 'totalPrizeMoney', 'annualPrizeMoney',
-  'flyingCount', 'suspensionDaysLeft', 'maternityLeaveTaken', 'leaveDaysLeft'
+  'flyingCount', 'suspensionDaysLeft', 'injuryDaysLeft', 'maternityLeaveTaken', 'leaveDaysLeft'
 ] as const satisfies readonly (keyof Racer)[];
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -69,6 +69,9 @@ export function loadGame(): SaveData | null {
     const raw = localStorage.getItem(SAVE_KEY);
     if (raw === null) return null;
     const data: unknown = JSON.parse(raw);
+    if (isRecord(data) && isRecord(data.racer) && data.racer.injuryDaysLeft === undefined) {
+      data.racer.injuryDaysLeft = 0;
+    }
     return isSaveData(data) ? data : null;
   } catch {
     return null;

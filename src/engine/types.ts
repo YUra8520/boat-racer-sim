@@ -26,6 +26,7 @@ export interface Racer {
   annualPrizeMoney: number; // 申告前の年間賞金（円）
   flyingCount: number;
   suspensionDaysLeft: number;
+  injuryDaysLeft: number;
   maternityLeaveTaken: number;
   leaveDaysLeft: number;
   retired: boolean;
