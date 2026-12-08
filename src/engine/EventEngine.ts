@@ -105,6 +105,10 @@ export function applyChoice(racer: Racer, choice: EventChoice): ResolvedOutcome 
     return { gameOver: true, reason: 'ストレス限界による緊急離脱', log: [...log, 'ストレスが限界を超えた。'] };
   }
 
+  if (log.length === 0) {
+    log.push(`「${choice.text}」を選んだ。`);
+  }
+
   return { gameOver: false, log };
 }
 
