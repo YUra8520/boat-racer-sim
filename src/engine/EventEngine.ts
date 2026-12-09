@@ -50,7 +50,7 @@ function evalComparison(condition: string, racer: Racer): boolean {
 }
 
 export function pickEventForTurn(
-  phase: 'training' | 'pro' | 'veteran',
+  phase: EventDef['phase'],
   month: number,
   racer: Racer
 ): EventDef | null {

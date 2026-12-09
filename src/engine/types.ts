@@ -81,7 +81,7 @@ export interface EventChoice {
 
 export interface EventDef {
   id: string;
-  phase: 'training' | 'pro' | 'veteran';
+  phase: 'training' | 'pro' | 'veteran' | 'offPeriod';
   monthRange: number[];
   probability: number;
   title: string;

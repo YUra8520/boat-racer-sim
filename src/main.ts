@@ -560,17 +560,55 @@ function renderMeetSummary() {
 }
 
 function renderOffPeriod(previousVenue: Venue) {
-  autosave({ kind: 'offPeriod' });
+  const racer = state.racer!;
+  const event = pickEventForTurn('offPeriod', state.meetNumber, racer);
+  if (event) {
+    renderOffPeriodEvent(event, racer, previousVenue);
+  } else {
+    renderOffPeriodSummary(previousVenue);
+  }
+}
+
+function renderOffPeriodEvent(event: EventDef, racer: Racer, previousVenue: Venue) {
+  autosave({ kind: 'offPeriodEvent', eventId: event.id });
   render(`
     <h1>オフ期間</h1>
     <div class="panel">
+      <h2>${event.title}</h2>
+      <p>${event.description.replaceAll('{rivalName}', racer.rivalName)}</p>
+      <div class="choice-list">
+        ${event.choices.map((choice, index) => `<button data-choice="${index}">${choice.text.replaceAll('{rivalName}', racer.rivalName)}</button>`).join('')}
+      </div>
+      <button id="retire">引退を考える</button>
+    </div>
+  `);
+  document.querySelectorAll<HTMLButtonElement>('[data-choice]').forEach((button) => {
+    button.addEventListener('click', () => {
+      const choice = event.choices[Number(button.dataset.choice)];
+      const outcome = applyChoice(racer, { ...choice, text: button.textContent! });
+      if (outcome.gameOver) {
+        renderGameOver(outcome.reason ?? '現役続行不能', outcome.log);
+      } else {
+        renderOffPeriodSummary(previousVenue, outcome.log);
+      }
+    });
+  });
+  document.getElementById('retire')!.addEventListener('click', () => renderRetireConfirm(() => renderOffPeriodEvent(event, racer, previousVenue)));
+}
+
+function renderOffPeriodSummary(previousVenue: Venue, log: string[] = []) {
+  autosave({ kind: 'offPeriod', log });
+  render(`
+    <h1>オフ期間</h1>
+    <div class="panel">
+      ${log.length ? `<div class="commentary-log">${log.join('\n')}</div>` : ''}
       <p>次の開催まであと${OFF_PERIOD_DAYS}日</p>
       <button class="primary" id="off-next">次の節へ</button>
       <button id="retire">引退を考える</button>
     </div>
   `);
   document.getElementById('off-next')!.addEventListener('click', () => renderPreRaceDay(previousVenue));
-  document.getElementById('retire')!.addEventListener('click', () => renderRetireConfirm(() => renderOffPeriod(previousVenue)));
+  document.getElementById('retire')!.addEventListener('click', () => renderRetireConfirm(() => renderOffPeriodSummary(previousVenue, log)));
 }
 
 function renderRetireConfirm(returnToPreviousScreen: () => void) {
@@ -707,11 +745,10 @@ function bootstrap() {
   }
 
   const { screen } = saved;
-  const event = screen.kind === 'eventChoice' || screen.kind === 'proEvent'
-    ? findEventById(screen.eventId)
-    : undefined;
+  const event = 'eventId' in screen ? findEventById(screen.eventId) : undefined;
   if ((screen.kind === 'eventChoice' && event?.phase !== 'training')
-    || (screen.kind === 'proEvent' && (!event || event.phase === 'training'))) {
+    || (screen.kind === 'proEvent' && event?.phase !== 'pro' && event?.phase !== 'veteran')
+    || (screen.kind === 'offPeriodEvent' && event?.phase !== 'offPeriod')) {
     renderCharacterCreation();
     return;
   }
@@ -738,7 +775,8 @@ function bootstrap() {
     case 'classReview': renderClassReview(screen.review); break;
     case 'taxReport': renderTaxReport(screen.annualIncome, screen.tax, screen.afterTax); break;
     case 'meetSummary': renderMeetSummary(); break;
-    case 'offPeriod': renderOffPeriod(meet!.venue); break;
+    case 'offPeriodEvent': renderOffPeriodEvent(event!, saved.racer, meet!.venue); break;
+    case 'offPeriod': renderOffPeriodSummary(meet!.venue, screen.log); break;
     case 'suspension': renderSuspension(); break;
     case 'injury': renderInjury(); break;
     case 'maternityLeave': renderMaternityLeave(); break;

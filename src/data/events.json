@@ -433,6 +433,151 @@
           }
         }
       ]
+    },
+    {
+      "id": "off_self_training",
+      "phase": "offPeriod",
+      "monthRange": [],
+      "probability": 1,
+      "title": "自主トレ",
+      "description": "練習場が空いている。苦手なターンを繰り返すにはちょうどいい。",
+      "choices": [
+        {
+          "id": "choice_1",
+          "text": "自主トレに励む",
+          "effects": {
+            "technique": 4,
+            "stamina": -4
+          }
+        }
+      ]
+    },
+    {
+      "id": "off_full_rest",
+      "phase": "offPeriod",
+      "monthRange": [],
+      "probability": 1,
+      "title": "休養日",
+      "description": "目覚ましをかけずに眠れる朝が来た。",
+      "choices": [
+        {
+          "id": "choice_1",
+          "text": "しっかり休養する",
+          "effects": {
+            "stamina": 8,
+            "stress": -5
+          }
+        }
+      ]
+    },
+    {
+      "id": "off_rival_practice",
+      "phase": "offPeriod",
+      "monthRange": [],
+      "probability": 1,
+      "title": "ライバルとの練習",
+      "description": "{rivalName}から、空いている水面で一緒に走ろうと誘われた。",
+      "choices": [
+        {
+          "id": "choice_1",
+          "text": "ライバルの{rivalName}と練習試合をする",
+          "effects": {
+            "rivalBond": 5,
+            "stress": -2
+          }
+        }
+      ]
+    },
+    {
+      "id": "off_mentee_coaching",
+      "phase": "offPeriod",
+      "monthRange": [],
+      "requiresFlag": "menteeStarted",
+      "probability": 1,
+      "title": "後輩の指導",
+      "description": "後輩が練習のあと、ターンの入り方を聞きに来た。",
+      "choices": [
+        {
+          "id": "choice_1",
+          "text": "後輩の指導をする",
+          "effects": {
+            "menteeBond": 4,
+            "mental": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "off_fan_event",
+      "phase": "offPeriod",
+      "monthRange": [],
+      "probability": 1,
+      "title": "ファン交流会",
+      "description": "地元のファンから、交流会に顔を出してほしいと声がかかった。",
+      "choices": [
+        {
+          "id": "choice_1",
+          "text": "ファンとの交流会に参加する",
+          "effects": {
+            "popularity": 3,
+            "stamina": -2
+          }
+        }
+      ]
+    },
+    {
+      "id": "off_body_care",
+      "phase": "offPeriod",
+      "monthRange": [],
+      "probability": 1,
+      "title": "体の手入れ",
+      "description": "節を走り切って、肩と腰に疲れが残っている。",
+      "choices": [
+        {
+          "id": "choice_1",
+          "text": "整体・鍼で体を整える",
+          "effects": {
+            "stress": -6,
+            "stamina": 2
+          }
+        }
+      ]
+    },
+    {
+      "id": "off_family_time",
+      "phase": "offPeriod",
+      "monthRange": [],
+      "probability": 1,
+      "title": "家族や友人との時間",
+      "description": "久しぶりに、気の置けない人たちと食卓を囲めそうだ。",
+      "choices": [
+        {
+          "id": "choice_1",
+          "text": "家族・友人とゆっくり過ごす",
+          "effects": {
+            "mental": 4,
+            "stress": -4
+          }
+        }
+      ]
+    },
+    {
+      "id": "off_strategy_review",
+      "phase": "offPeriod",
+      "monthRange": [],
+      "probability": 1,
+      "title": "次節の作戦",
+      "description": "前節の映像を見返すと、次に試したいコース取りが浮かんだ。",
+      "choices": [
+        {
+          "id": "choice_1",
+          "text": "次の節の作戦を練る",
+          "effects": {
+            "technique": 1,
+            "mental": 2
+          }
+        }
+      ]
     }
   ]
 }

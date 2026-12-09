@@ -23,7 +23,8 @@ export type Screen =
   | { kind: 'classReview'; review: ReturnType<typeof reviewClass> }
   | { kind: 'taxReport'; annualIncome: number; tax: number; afterTax: number }
   | { kind: 'meetSummary' }
-  | { kind: 'offPeriod' }
+  | { kind: 'offPeriodEvent'; eventId: string }
+  | { kind: 'offPeriod'; log?: string[] }
   | { kind: 'suspension' }
   | { kind: 'injury' }
   | { kind: 'maternityLeave' };
@@ -107,11 +108,13 @@ function isScreen(value: unknown, meet: Meet | null): value is Screen {
     case 'advanceMonth':
       return meet === null && isLog(value.log);
     case 'proEvent':
+    case 'offPeriodEvent':
       return meet !== null && typeof value.eventId === 'string';
+    case 'offPeriod':
+      return meet !== null && (value.log === undefined || isLog(value.log));
     case 'meetDraw':
     case 'strategyChoice':
     case 'meetSummary':
-    case 'offPeriod':
     case 'suspension':
     case 'injury':
       return meet !== null;
