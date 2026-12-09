@@ -285,6 +285,7 @@ function renderProEvent(event: EventDef, racer: Racer) {
 }
 
 function renderMeetDraw() {
+  const racer = state.racer!;
   const { venue, playerLane, motors } = meet!;
   const myMotor = motors[0];
 
@@ -298,6 +299,17 @@ function renderMeetDraw() {
       <p>出足 ${myMotor.deashi} / 伸び足 ${myMotor.nobi} / 回り足 ${myMotor.mawari}</p>
       <button class="primary" id="to-sheet">出走表を確認する</button>
       <button id="retire">引退を考える</button>
+    </div>
+    <div class="panel">
+      <h2>現在のステータス</h2>
+      <div class="stat-grid">
+        ${statBar('操縦技術', racer.technique)}
+        ${statBar('ターン力', racer.turnPower)}
+        ${statBar('ST力', racer.stPower)}
+        ${statBar('体力', racer.stamina)}
+        ${statBar('メンタル', racer.mental)}
+        ${statBar('ストレス', racer.stress, 'stress')}
+      </div>
     </div>
   `);
   document.getElementById('to-sheet')!.addEventListener('click', () => renderStrategyChoice());
